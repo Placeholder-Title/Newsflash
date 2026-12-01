@@ -1,6 +1,6 @@
-# Daily Edit
+# NEWSFLASH
 
-An AI-powered news curation platform that automatically discovers, evaluates, and curates the most interesting journalism from a predefined collection of journalistic sources.
+An AI-powered news curation platform that automatically discovers, evaluates, and curates and gamifies the most interesting journalism from a predefined collection of journalistic sources.
 
 ## Project Vision
 
