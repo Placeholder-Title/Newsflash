@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import feedparser
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parenthttp://127.0.0.1:5000
 SOURCES_FILE = BASE_DIR / "sources.json"
 DB_FILE = BASE_DIR / "data" / "news.db"
 USER_AGENT = "DailyNewsCurator/0.1 (+https://github.com/your-username/news-curator)"

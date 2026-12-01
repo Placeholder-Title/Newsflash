@@ -1,6 +1,7 @@
+
 # NEWSFLASH
 
-An AI-powered news curation platform that automatically discovers, evaluates, and curates and gamifies the most interesting journalism from a predefined collection of journalistic sources.
+An AI-powered news curation platform that automatically discovers, evaluates, curates and gamifies the most interesting journalism from a predefined collection of journalistic sources.
 
 ## Project Vision
 
@@ -15,6 +16,11 @@ To create a platform that filters through the overwhelming amount of daily news 
 - Concise AI-generated summaries.
 - Automated daily news editions.
 - Links to original journalistic sources.
+- Cookie-based anonymous user identification.
+
+## Run
+
+Instructions for running the backend will be added here.
 
 ## Technology Stack
 

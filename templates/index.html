@@ -15,6 +15,28 @@
           href="{{ url_for('static', filename='style.css') }}">
 </head>
 
+<script>
+async function updateReadingCounter() {
+    try {
+        const response = await fetch("/api/me/stats");
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        const counter = document.querySelector(".counter-number");
+        if (counter) {
+            counter.textContent = data.articles_read;
+        }
+    } catch (error) {
+        console.error("Could not update reading counter:", error);
+    }
+}
+
+// Update when the visitor returns to the page.
+window.addEventListener("focus", updateReadingCounter);
+window.addEventListener("pageshow", updateReadingCounter);
+</script>
+
 <body>
 
 <div class="background-dots"></div>
@@ -31,13 +53,13 @@
             <p class="eyebrow">YOUR DAILY DOSE OF WHAT MATTERS</p>
             <h1>What's happening<span>?</span></h1>
             <p class="subtitle">
-                The interesting, the important, and everything in between.
+                Our handpicked selection of everything interesting
             </p>
         </div>
 
         <div class="counter">
-            <span class="counter-number">{{ total }}</span>
-            <span class="counter-label">STORIES IN THE NEWSROOM</span>
+            <span class="counter-number">{{ articles_read }}</span>
+            <span class="counter-label">ARTICLES YOU'VE OPENED</span>
         </div>
     </section>
 
@@ -79,9 +101,9 @@
                     <span class="source-label">GO STRAIGHT TO THE SOURCE</span>
 
                     <a class="read-button"
-                       href="{{ article.url }}"
-                       target="_blank"
-                       rel="noopener noreferrer">
+                    href="{{ url_for('outbound', article_id=article.id) }}"
+                    target="_blank"
+                    rel="noopener noreferrer">
                         READ MORE <span>↗</span>
                     </a>
                 </div>
