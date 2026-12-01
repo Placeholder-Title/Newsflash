@@ -1,0 +1,49 @@
+# Daily Edit
+
+An AI-powered news curation platform that automatically discovers, evaluates, and curates the most interesting journalism from a predefined collection of journalistic sources.
+
+## Project Vision
+
+To create a platform that filters through the overwhelming amount of daily news and surfaces the stories that genuinely deserve attention.
+
+## Core Features
+
+- Automated news collection through RSS feeds and APIs.
+- AI-powered article evaluation and ranking.
+- Duplicate detection and related-story clustering.
+- Intelligent article categorisation.
+- Concise AI-generated summaries.
+- Automated daily news editions.
+- Links to original journalistic sources.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Python |
+| AI | OpenAI API |
+| Database | SQLite / PostgreSQL |
+| News collection | RSS feeds |
+| Frontend | Next.js |
+| Version control | Git / GitHub |
+
+## Editorial Philosophy
+
+We curate journalism that informs, surprises and expands people's understanding of the world.
+
+We prioritise substance over popularity, diversity over repetition, and genuine public interest over sensationalism.
+
+## Development Status
+
+Currently in the initial planning and development phase.
+
+## Roadmap
+
+- [ ] Establish initial publication sources.
+- [ ] Build RSS ingestion system.
+- [ ] Implement article database.
+- [ ] Develop AI editorial scoring engine.
+- [ ] Implement article clustering and deduplication.
+- [ ] Generate automated daily editions.
+- [ ] Build website frontend.
+- [ ] Deploy the platform.
