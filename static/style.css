@@ -1,0 +1,478 @@
+/* ========================================
+   NEWSFLASH — DESIGN SYSTEM
+======================================== */
+
+@font-face {
+    font-family: "Futura";
+    src: url("/static/fonts/Futura.ttf") format("truetype");
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --cream: #fff2d9;
+    --ink: #171717;
+    --orange: #f28b45;
+
+    --blue: #c9e2fa;
+    --pink: #f5cbd5;
+    --mint: #cce8ce;
+    --yellow: #f8e4a8;
+
+    --border: 3px solid var(--ink);
+    --shadow: 6px 6px 0 var(--ink);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--cream);
+    color: var(--ink);
+    font-family: "Fredoka", sans-serif;
+    overflow-x: hidden;
+}
+
+/* ========================================
+   BACKGROUND
+======================================== */
+
+.background-dots {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background-image:
+        radial-gradient(
+            circle,
+            rgba(190, 130, 70, 0.18) 1.2px,
+            transparent 1.5px
+        );
+
+    background-size: 13px 13px;
+
+    mask-image:
+        radial-gradient(
+            ellipse at 10% 15%,
+            black 0%,
+            transparent 45%
+        ),
+        radial-gradient(
+            ellipse at 90% 75%,
+            black 0%,
+            transparent 45%
+        );
+
+    mask-composite: add;
+}
+
+/* ========================================
+   HEADER
+======================================== */
+
+.site-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+
+    padding: 42px 20px 20px;
+}
+
+.masthead {
+    display: inline-block;
+
+    padding: 9px 42px 12px;
+
+    background: var(--orange);
+    border: 3px solid var(--ink);
+    border-radius: 100px;
+    box-shadow: var(--shadow);
+
+    color: var(--ink);
+    font-family: "Lilita One", sans-serif;
+    font-size: clamp(42px, 7vw, 72px);
+    line-height: 1.1;
+    letter-spacing: 1px;
+    text-decoration: none;
+
+    transition: transform 0.15s ease;
+}
+
+.masthead:hover {
+    transform: translate(-2px, -2px);
+}
+
+.masthead span {
+    color: white;
+    -webkit-text-stroke: 1.5px var(--ink);
+}
+
+.tagline {
+    margin: 10px 0 0;
+
+    font-family: "Futura", sans-serif;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+/* ========================================
+   MAIN LAYOUT
+======================================== */
+
+main {
+    width: min(920px, calc(100% - 40px));
+    margin: 0 auto;
+    padding: 45px 0 60px;
+}
+
+/* ========================================
+   INTRO
+======================================== */
+
+.intro {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 25px;
+
+    margin-bottom: 35px;
+}
+
+.eyebrow {
+    margin: 0 0 8px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+h1 {
+    margin: 0;
+
+    font-family: "Lilita One", sans-serif;
+    font-size: clamp(38px, 5vw, 54px);
+    line-height: 1.1;
+}
+
+h1 span {
+    color: var(--orange);
+}
+
+.subtitle {
+    margin: 10px 0 0;
+
+    font-size: 17px;
+    font-weight: 400;
+}
+
+/* ========================================
+   READING COUNTER
+======================================== */
+
+.counter {
+    flex-shrink: 0;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 145px;
+    padding: 12px 20px;
+
+    background: var(--orange);
+    border: 2.5px solid var(--ink);
+    border-radius: 100px;
+    box-shadow: 4px 4px 0 var(--ink);
+
+    transform: rotate(2deg);
+}
+
+.counter-number {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.counter-label {
+    margin-top: 5px;
+
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+/* ========================================
+   ARTICLE CARDS
+======================================== */
+
+.articles {
+    display: flex;
+    flex-direction: column;
+    gap: 27px;
+}
+
+.article-card {
+    padding: 25px 30px;
+
+    border: var(--border);
+    border-radius: 5px;
+    box-shadow: var(--shadow);
+
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.article-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 var(--ink);
+}
+
+.card-1 {
+    background: var(--blue);
+}
+
+.card-2 {
+    background: var(--pink);
+}
+
+.card-3 {
+    background: var(--mint);
+}
+
+.card-4 {
+    background: var(--yellow);
+}
+
+/* ========================================
+   ARTICLE CONTENT
+======================================== */
+
+.article-topline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+
+    margin-bottom: 17px;
+
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.article-number {
+    background: var(--ink);
+    color: white;
+    padding: 5px 10px;
+    border-radius: 3px;
+}
+
+.article-date {
+    opacity: 0.7;
+}
+
+.meta {
+    margin-bottom: 8px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+}
+
+.article-card h2 {
+    margin: 0 0 13px;
+
+    font-family: "Lilita One", sans-serif;
+    font-size: clamp(25px, 3.5vw, 34px);
+    line-height: 1.15;
+}
+
+.summary {
+    max-width: 750px;
+    margin: 0;
+
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.55;
+}
+
+.author {
+    margin: 13px 0 0;
+
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+/* ========================================
+   ARTICLE FOOTER / BUTTON
+======================================== */
+
+.article-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+
+    margin-top: 23px;
+    padding-top: 15px;
+
+    border-top: 2px dashed rgba(23, 23, 23, 0.35);
+}
+
+.source-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.read-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+
+    padding: 10px 20px;
+
+    background: #a9ddf5;
+    border: 2px solid var(--ink);
+    border-radius: 100px;
+    box-shadow: 3px 3px 0 var(--ink);
+
+    color: var(--ink);
+    font-family: "Futura", sans-serif;
+    font-size: 13px;
+    font-weight: bold;
+    text-decoration: none;
+
+    transition: all 0.12s ease;
+}
+
+.read-button:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+}
+
+.read-button span {
+    font-size: 16px;
+}
+
+/* ========================================
+   EMPTY STATE
+======================================== */
+
+.empty-state {
+    padding: 45px 25px;
+
+    background: var(--yellow);
+    border: var(--border);
+    box-shadow: var(--shadow);
+    text-align: center;
+}
+
+.empty-state h2 {
+    font-family: "Lilita One", sans-serif;
+    font-size: 30px;
+}
+
+/* ========================================
+   FOOTER
+======================================== */
+
+footer {
+    margin-top: 65px;
+    padding: 25px 10px;
+
+    border-top: 2px solid var(--ink);
+
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+}
+
+footer p {
+    margin: 6px 0;
+}
+
+/* ========================================
+   RESPONSIVE DESIGN
+======================================== */
+
+@media (max-width: 650px) {
+
+    .site-header {
+        padding-top: 30px;
+    }
+
+    .masthead {
+        padding: 8px 28px 10px;
+    }
+
+    main {
+        width: calc(100% - 30px);
+        padding-top: 35px;
+    }
+
+    .intro {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 22px;
+    }
+
+    .counter {
+        align-self: flex-end;
+    }
+
+    .article-card {
+        padding: 20px;
+        box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .article-card:hover {
+        box-shadow: 6px 6px 0 var(--ink);
+    }
+
+    .article-footer {
+        align-items: flex-end;
+    }
+
+    .source-label {
+        max-width: 120px;
+        line-height: 1.5;
+    }
+
+    .read-button {
+        padding: 9px 15px;
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 380px) {
+
+    .masthead {
+        font-size: 39px;
+    }
+
+    .article-topline {
+        font-size: 9px;
+    }
+
+    .summary {
+        font-size: 15px;
+    }
+}

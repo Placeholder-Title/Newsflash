@@ -1,0 +1,27 @@
+[
+  {
+    "name": "BBC News - World",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "category": "world"
+  },
+  {
+    "name": "BBC News - Technology",
+    "feed_url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "category": "technology"
+  },
+  {
+    "name": "The Guardian - World",
+    "feed_url": "https://www.theguardian.com/world/rss",
+    "category": "world"
+  },
+  {
+    "name": "The Guardian - Science",
+    "feed_url": "https://www.theguardian.com/science/rss",
+    "category": "science"
+  },
+  {
+    "name": "The Indian Express - India",
+    "feed_url": "https://indianexpress.com/section/india/feed/",
+    "category": "india"
+  }
+]
