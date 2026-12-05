@@ -1,5 +1,6 @@
 import sqlite3
 import secrets
+import os
 
 from pathlib import Path
 from datetime import datetime, timezone
@@ -17,17 +18,203 @@ from flask import (
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "data" / "news.db"
+DB_PATH = Path(
+    os.environ.get(
+        "NEWSFLASH_DB_PATH",
+        str(BASE_DIR / "data" / "news.db")
+    )
+)
 
 COOKIE_NAME = "newsflash_visitor"
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
+XP_PER_ARTICLE = 10
+
+LEVELS = [
+    (1, 0, "Newcomer"),
+    (2, 100, "Curious"),
+    (3, 300, "Explorer"),
+    (4, 600, "Investigator"),
+    (5, 1000, "News Junkie"),
+    (6, 1600, "Informed"),
+    (7, 2400, "World Watcher"),
+    (8, 3500, "News Legend"),
+]
+
+
+def get_level_info(total_xp):
+    current = LEVELS[0]
+
+    for level in LEVELS:
+        if total_xp >= level[1]:
+            current = level
+        else:
+            break
+
+    index = LEVELS.index(current)
+
+    if index == len(LEVELS) - 1:
+        return {
+            "level": current[0],
+            "level_title": current[2],
+            "current_level_xp": current[1],
+            "next_level_xp": current[1],
+            "xp_into_level": total_xp - current[1],
+            "xp_needed": 0,
+            "progress_percent": 100,
+            "max_level": True,
+        }
+
+    next_level = LEVELS[index + 1]
+    xp_into_level = total_xp - current[1]
+    xp_needed = next_level[1] - current[1]
+
+    return {
+        "level": current[0],
+        "level_title": current[2],
+        "current_level_xp": current[1],
+        "next_level_xp": next_level[1],
+        "xp_into_level": xp_into_level,
+        "xp_needed": next_level[1] - total_xp,
+        "progress_percent": round(xp_into_level / xp_needed * 100),
+        "max_level": False,
+    }
+
+# ========================================
+# RANDOM READER NAMES
+# ========================================
+
+VERB_LIST_FILES = [
+    "movement.txt",
+    "art.txt",
+    "creation.txt",
+    "music.txt",
+    "sports.txt",
+    "thought.txt",
+    "cooking.txt",
+    "communication.txt",
+    "look.txt",
+]
+
+NOUN_LIST_FILES = [
+    "birds.txt",
+    "cats.txt",
+    "dogs.txt",
+    "fish.txt",
+    "ghosts.txt",
+    "monkeys.txt",
+    "snakes.txt",
+    "plants.txt",
+    "fruit.txt",
+    "astronomy.txt",
+    "geography.txt",
+    "history.txt",
+    "music_instruments.txt",
+    "gaming.txt",
+    "travel.txt",
+    "writing.txt",
+]
+
+
+def load_words(folder, filenames):
+    words = set()
+
+    for filename in filenames:
+        path = BASE_DIR / "data" / "wordlists" / folder / filename
+
+        with path.open("r", encoding="utf-8") as file:
+            for line in file:
+                word = line.strip().lower()
+
+                if word.isalpha():
+                    words.add(word)
+
+    return sorted(words)
+
+
+VERBS = load_words("verbs", VERB_LIST_FILES)
+NOUNS = load_words("nouns", NOUN_LIST_FILES)
+
+
+def make_gerund(verb):
+    """Convert a base verb into a reasonably natural -ing form."""
+
+    if verb.endswith("ie"):
+        return verb[:-2] + "ying"
+
+    if verb.endswith("ee"):
+        return verb + "ing"
+
+    if verb.endswith("e"):
+        return verb[:-1] + "ing"
+
+    # Double the final consonant in short consonant-vowel-consonant verbs.
+    if (
+        len(verb) <= 4
+        and len(verb) >= 3
+        and verb[-1] not in "aeiouwxy"
+        and verb[-2] in "aeiou"
+        and verb[-3] not in "aeiou"
+    ):
+        return verb + verb[-1] + "ing"
+
+    return verb + "ing"
+
+
+def generate_display_name():
+    verb = secrets.choice(VERBS)
+    noun = secrets.choice(NOUNS)
+    number = secrets.randbelow(9000) + 1000
+
+    return f"{make_gerund(verb).capitalize()}{noun.capitalize()}{number}"
+
+
+def ensure_display_name(visitor_id):
+    """Give a visitor one permanent, unique display name."""
+
+    with get_db() as conn:
+        existing = conn.execute(
+            "SELECT display_name FROM visitors WHERE visitor_id = ?",
+            (visitor_id,),
+        ).fetchone()
+
+        if existing and existing["display_name"]:
+            return existing["display_name"]
+
+        for _ in range(100):
+            candidate = generate_display_name()
+
+            # UPDATE OR IGNORE lets the unique index reject collisions safely.
+            result = conn.execute(
+                """
+                UPDATE OR IGNORE visitors
+                SET display_name = ?
+                WHERE visitor_id = ?
+                  AND display_name IS NULL
+                """,
+                (candidate, visitor_id),
+            )
+
+            if result.rowcount == 1:
+                return candidate
+
+            # Another visitor may already have claimed that name.
+            existing = conn.execute(
+                "SELECT display_name FROM visitors WHERE visitor_id = ?",
+                (visitor_id,),
+            ).fetchone()
+
+            if existing and existing["display_name"]:
+                return existing["display_name"]
+
+    raise RuntimeError("Could not generate a unique reader name.")
 
 # ========================================
 # DATABASE
 # ========================================
 
 def get_db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
@@ -79,8 +266,43 @@ def initialise_tracking_database():
 
             CREATE INDEX IF NOT EXISTS idx_clicks_visitor
                 ON article_clicks(visitor_id);
+
+            CREATE TABLE IF NOT EXISTS xp_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                visitor_id TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                reference_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+
+            FOREIGN KEY (visitor_id)
+                REFERENCES visitors(visitor_id),
+
+            UNIQUE (visitor_id, reason, reference_id)
+        );
+
+CREATE INDEX IF NOT EXISTS idx_xp_transactions_visitor
+ON xp_transactions(visitor_id);
+        """)
+                # Add display names to existing visitor databases.
+        visitor_columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(visitors)")
+        }
+
+        if "display_name" not in visitor_columns:
+            conn.execute(
+                "ALTER TABLE visitors ADD COLUMN display_name TEXT"
+            )
+
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_visitors_display_name
+            ON visitors(display_name)
+            WHERE display_name IS NOT NULL
         """)
 
+# Ensure tracking tables exist when Gunicorn starts the app.
+initialise_tracking_database()
 
 # ========================================
 # ANONYMOUS VISITORS
@@ -117,6 +339,7 @@ def identify_visitor():
                 datetime.now(timezone.utc).isoformat(),
             ),
         )
+    ensure_display_name(visitor_id)
 
 
 @app.after_request
@@ -220,6 +443,134 @@ def index():
         articles_read=articles_read,
     )
 
+# ========================================
+# PROFILE PAGE
+# ========================================
+
+@app.route("/profile")
+def profile():
+    with get_db() as conn:
+        articles_read = conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM visitor_articles
+            WHERE visitor_id = ?
+            """,
+            (g.visitor_id,),
+        ).fetchone()[0]
+
+        display_name = conn.execute(
+            """
+            SELECT display_name
+            FROM visitors
+            WHERE visitor_id = ?
+            """,
+            (g.visitor_id,),
+        ).fetchone()["display_name"]
+
+        total_xp = conn.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM xp_transactions
+            WHERE visitor_id = ?
+            """,
+            (g.visitor_id,),
+        ).fetchone()[0]
+
+    level_info = get_level_info(total_xp)
+
+    return render_template(
+        "profile.html",
+        articles_read=articles_read,
+        display_name=display_name,
+        total_xp=total_xp,
+        **level_info,
+    )
+
+# ========================================
+# LEADERBOARD PAGE
+# ========================================
+
+@app.route("/leaderboard")
+def leaderboard():
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                v.visitor_id,
+                v.display_name,
+                SUM(x.amount) AS total_xp
+            FROM visitors v
+            JOIN xp_transactions x
+                ON x.visitor_id = v.visitor_id
+            GROUP BY v.visitor_id
+            HAVING SUM(x.amount) > 0
+            ORDER BY total_xp DESC, v.display_name ASC
+            LIMIT 10
+            """
+        ).fetchall()
+
+        current = conn.execute(
+            """
+            SELECT
+                v.display_name,
+                COALESCE(SUM(x.amount), 0) AS total_xp
+            FROM visitors v
+            LEFT JOIN xp_transactions x
+                ON x.visitor_id = v.visitor_id
+            WHERE v.visitor_id = ?
+            GROUP BY v.visitor_id
+            """,
+            (g.visitor_id,),
+        ).fetchone()
+
+        current_xp = current["total_xp"]
+
+        if current_xp > 0:
+            current_rank = conn.execute(
+                """
+                SELECT COUNT(*) + 1
+                FROM (
+                    SELECT visitor_id, SUM(amount) AS total_xp
+                    FROM xp_transactions
+                    GROUP BY visitor_id
+                    HAVING SUM(amount) > ?
+                )
+                """,
+                (current_xp,),
+            ).fetchone()[0]
+        else:
+            current_rank = None
+
+    leaders = []
+    previous_xp = None
+    current_rank_position = 0
+
+    for index, row in enumerate(rows, start=1):
+        if row["total_xp"] != previous_xp:
+            current_rank_position = index
+            previous_xp = row["total_xp"]
+
+        leader = dict(row)
+        leader["rank"] = current_rank_position
+        leader.update(get_level_info(leader["total_xp"]))
+        leader["is_current"] = (
+            leader["visitor_id"] == g.visitor_id
+        )
+        leaders.append(leader)
+
+    current_in_top = any(
+        leader["is_current"] for leader in leaders
+    )
+
+    return render_template(
+        "leaderboard.html",
+        leaders=leaders,
+        current_name=current["display_name"],
+        current_xp=current_xp,
+        current_rank=current_rank,
+        current_in_top=current_in_top,
+    )
 
 # ========================================
 # OUTBOUND ARTICLE TRACKING
@@ -250,7 +601,7 @@ def outbound(article_id):
         )
 
         # Record the article only once per visitor.
-        conn.execute(
+        cursor = conn.execute(
             """
             INSERT OR IGNORE INTO visitor_articles
                 (visitor_id, article_id, first_clicked_at)
@@ -259,6 +610,23 @@ def outbound(article_id):
             (visitor_id, article_id, now),
         )
 
+        # Only award XP if this was their first click.
+        if cursor.rowcount == 1:
+            conn.execute(
+                """
+                INSERT INTO xp_transactions
+                    (visitor_id, amount, reason, reference_id, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    visitor_id,
+                    XP_PER_ARTICLE,
+                    "article_read",
+                    str(article_id),
+                    now,
+                ),
+            )
+
         destination = article["url"]
 
     return redirect(destination, code=302)
@@ -266,7 +634,7 @@ def outbound(article_id):
 @app.route("/api/me/stats")
 def my_stats():
     with get_db() as conn:
-        count = conn.execute(
+        articles_read = conn.execute(
             """
             SELECT COUNT(*)
             FROM visitor_articles
@@ -275,7 +643,22 @@ def my_stats():
             (g.visitor_id,),
         ).fetchone()[0]
 
-    return {"articles_read": count}
+        total_xp = conn.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM xp_transactions
+            WHERE visitor_id = ?
+            """,
+            (g.visitor_id,),
+        ).fetchone()[0]
+
+    level_info = get_level_info(total_xp)
+
+    return {
+        "articles_read": articles_read,
+        "xp": total_xp,
+        **level_info,
+    }
 
 
 # ========================================
@@ -285,3 +668,4 @@ def my_stats():
 if __name__ == "__main__":
     initialise_tracking_database()
     app.run(debug=True, port=5000)
+

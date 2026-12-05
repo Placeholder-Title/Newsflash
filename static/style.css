@@ -476,3 +476,726 @@ footer p {
         font-size: 15px;
     }
 }
+
+/* ========================================
+   MAIN NAVIGATION
+======================================== */
+
+.main-nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    margin: 25px auto 0;
+}
+
+.nav-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 66px;
+    height: 66px;
+
+    background: var(--orange);
+    border: 3px solid var(--ink);
+    border-radius: 5px;
+    box-shadow: 5px 5px 0 var(--ink);
+
+    color: var(--ink);
+    text-decoration: none;
+
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.nav-button svg {
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nav-button:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+.nav-button.active {
+    background: #ffad69;
+    transform: translate(2px, 2px);
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* ========================================
+   GENERAL PAGE HEADINGS
+======================================== */
+
+.page-heading {
+    margin-bottom: 35px;
+}
+
+.page-heading h1 {
+    margin: 0;
+}
+
+.page-heading .subtitle {
+    max-width: 600px;
+}
+
+/* ========================================
+   PROFILE PAGE
+======================================== */
+
+.profile-card {
+    padding: 35px 25px;
+    margin-bottom: 28px;
+
+    background: var(--pink);
+    border: var(--border);
+    box-shadow: var(--shadow);
+
+    text-align: center;
+}
+
+.profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 105px;
+    height: 105px;
+    margin: 0 auto 22px;
+
+    background: var(--orange);
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.profile-avatar svg {
+    width: 55px;
+    height: 55px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.profile-card h2,
+.coming-soon-card h2,
+.leaderboard-placeholder h2 {
+    margin: 8px 0 12px;
+    font-family: "Lilita One", sans-serif;
+    font-size: 30px;
+}
+
+.profile-note {
+    margin: 0;
+    font-size: 15px;
+}
+
+.profile-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    padding: 25px;
+    margin-bottom: 28px;
+
+    background: var(--orange);
+    border: var(--border);
+    box-shadow: var(--shadow);
+    text-align: center;
+}
+
+.profile-stat-number {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.profile-stat-label {
+    margin-top: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.coming-soon-card {
+    padding: 28px;
+    background: var(--blue);
+    border: var(--border);
+    box-shadow: var(--shadow);
+}
+
+.coming-soon-card p:last-child {
+    margin-bottom: 0;
+    line-height: 1.6;
+}
+
+/* ========================================
+   XP AND LEVEL SYSTEM
+======================================== */
+
+.xp-card {
+    padding: 28px;
+    margin-bottom: 28px;
+    background: var(--yellow);
+    border: var(--border);
+    box-shadow: var(--shadow);
+}
+
+.xp-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.xp-card-heading .eyebrow {
+    margin: 0;
+}
+
+.level-number {
+    padding: 7px 12px;
+    background: var(--orange);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.level-display {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin-bottom: 28px;
+}
+
+.level-medal {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 105px;
+    height: 105px;
+    background: var(--orange);
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    box-shadow: 5px 5px 0 var(--ink);
+}
+
+.level-medal svg {
+    width: 78px;
+    height: 78px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#level-medal-number {
+    position: absolute;
+    top: 31px;
+    font-family: "Lilita One", sans-serif;
+    font-size: 21px;
+}
+
+.level-description h2 {
+    margin: 0 0 5px;
+    font-family: "Lilita One", sans-serif;
+    font-size: 30px;
+}
+
+.level-description p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.xp-total {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 17px;
+    margin-bottom: 27px;
+    background: var(--pink);
+    border: 2px solid var(--ink);
+}
+
+.xp-total-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    background: var(--orange);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+.xp-total-icon svg {
+    width: 29px;
+    height: 29px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.xp-total-number {
+    display: block;
+    font-family: "Lilita One", sans-serif;
+    font-size: 32px;
+    line-height: 1;
+}
+
+.xp-total-label {
+    display: block;
+    margin-top: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.xp-progress-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.xp-progress-track {
+    height: 19px;
+    overflow: hidden;
+    background: white;
+    border: 2px solid var(--ink);
+}
+
+.xp-progress-fill {
+    height: 100%;
+    background: var(--mint);
+    border-right: 2px solid var(--ink);
+    transition: width 0.4s ease;
+}
+
+.xp-next-level {
+    margin: 10px 0 0;
+    font-size: 13px;
+}
+
+.profile-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 12px;
+    background: var(--pink);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+.profile-stat-icon svg {
+    width: 30px;
+    height: 30px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 600px) {
+    .xp-card {
+        padding: 22px 18px;
+    }
+
+    .level-medal {
+        width: 85px;
+        height: 85px;
+    }
+
+    .level-medal svg {
+        width: 65px;
+        height: 65px;
+    }
+
+    #level-medal-number {
+        top: 25px;
+        font-size: 18px;
+    }
+
+    .level-description h2 {
+        font-size: 25px;
+    }
+
+    .xp-progress-labels {
+        font-size: 10px;
+    }
+}
+
+/* ========================================
+   LEADERBOARD PAGE
+======================================== */
+
+.leaderboard-placeholder {
+    padding: 45px 28px;
+
+    background: var(--yellow);
+    border: var(--border);
+    box-shadow: var(--shadow);
+
+    text-align: center;
+}
+
+.trophy-icon {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 100px;
+    height: 100px;
+    margin: 0 auto 25px;
+
+    background: var(--orange);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.trophy-icon svg {
+    width: 58px;
+    height: 58px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.leaderboard-placeholder p:not(.eyebrow) {
+    max-width: 500px;
+    margin: 0 auto 22px;
+    line-height: 1.6;
+}
+
+.coming-soon-label {
+    display: inline-block;
+    padding: 9px 16px;
+
+    background: var(--ink);
+    color: white;
+
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+/* ========================================
+   GLOBAL LEADERBOARD
+======================================== */
+
+.leaderboard-card {
+    padding: 28px;
+    margin-bottom: 28px;
+    background: var(--yellow);
+    border: var(--border);
+    box-shadow: var(--shadow);
+}
+
+.leaderboard-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.leaderboard-title .eyebrow {
+    margin: 0 0 5px;
+}
+
+.leaderboard-title h2 {
+    margin: 0;
+    font-family: "Lilita One", sans-serif;
+    font-size: 29px;
+}
+
+.global-label {
+    padding: 8px 12px;
+    background: var(--orange);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.leaderboard-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.leader-row {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-width: 0;
+    padding: 15px;
+    background: white;
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+.rank-first {
+    background: #f8d982;
+}
+
+.rank-second {
+    background: #e2e2e2;
+}
+
+.rank-third {
+    background: #eab995;
+}
+
+.leader-rank {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    background: var(--cream, #fff2d9);
+    border: 2px solid var(--ink);
+    font-family: "Lilita One", sans-serif;
+    font-size: 20px;
+}
+
+.leader-rank svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.leader-details {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.leader-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.leader-level {
+    color: #555;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+}
+
+.leader-xp {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    font-family: "Lilita One", sans-serif;
+    font-size: 22px;
+    line-height: 1;
+}
+
+.leader-xp small {
+    margin-top: 4px;
+    font-family: "Fredoka", sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.you-label {
+    padding: 3px 7px;
+    background: var(--blue);
+    border: 1.5px solid var(--ink);
+    font-size: 9px;
+    letter-spacing: 0.7px;
+}
+
+.current-reader {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.your-position {
+    padding-top: 25px;
+    margin-top: 30px;
+    border-top: 2px dashed var(--ink);
+}
+
+.your-position .eyebrow {
+    margin-bottom: 15px;
+}
+
+.leaderboard-empty {
+    padding: 35px 15px;
+    text-align: center;
+}
+
+.empty-trophy {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 85px;
+    height: 85px;
+    margin: 0 auto 20px;
+    background: var(--orange);
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.empty-trophy svg {
+    width: 50px;
+    height: 50px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.leaderboard-empty h2,
+.leaderboard-join h2 {
+    margin: 8px 0;
+    font-family: "Lilita One", sans-serif;
+    font-size: 27px;
+}
+
+.leaderboard-empty p,
+.leaderboard-join p:not(.eyebrow) {
+    max-width: 440px;
+    margin: 0 auto;
+    line-height: 1.6;
+}
+
+.leaderboard-join {
+    padding: 28px;
+    margin-bottom: 28px;
+    background: var(--mint);
+    border: var(--border);
+    box-shadow: var(--shadow);
+    text-align: center;
+}
+
+.leaderboard-join .eyebrow {
+    margin-bottom: 8px;
+}
+
+.leaderboard-join-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    margin-top: 20px;
+    background: var(--blue);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.leaderboard-join-button:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+}
+
+@media (max-width: 600px) {
+    .leaderboard-card {
+        padding: 20px 15px;
+    }
+
+    .leaderboard-title h2 {
+        font-size: 24px;
+    }
+
+    .leader-row {
+        gap: 10px;
+        padding: 11px 9px;
+    }
+
+    .leader-rank {
+        width: 35px;
+        height: 35px;
+        font-size: 17px;
+    }
+
+    .leader-name {
+        font-size: 13px;
+    }
+
+    .leader-level {
+        font-size: 9px;
+    }
+
+    .leader-xp {
+        font-size: 19px;
+    }
+}
+
+/* ========================================
+   MOBILE NAVIGATION
+======================================== */
+
+@media (max-width: 650px) {
+    .main-nav {
+        gap: 14px;
+        margin-top: 20px;
+    }
+
+    .nav-button {
+        width: 58px;
+        height: 58px;
+    }
+
+    .nav-button svg {
+        width: 31px;
+        height: 31px;
+    }
+
+    .page-heading {
+        margin-bottom: 28px;
+    }
+
+    .profile-card,
+    .coming-soon-card,
+    .leaderboard-placeholder {
+        padding: 25px 20px;
+    }
+}

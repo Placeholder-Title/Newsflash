@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Newsflash - Your Profile</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="background-dots"></div>
+
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5"></path>
+            <path d="M5.5 9.5V21h13V9.5"></path>
+            <path d="M9.5 21v-7h5v7"></path>
+        </svg>
+    </a>
+
+    <a href="/profile" class="nav-button active" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
+        </svg>
+    </a>
+
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"></path>
+            <path d="M8 6H4v2a4 4 0 0 0 4 4"></path>
+            <path d="M16 6h4v2a4 4 0 0 1-4 4"></path>
+            <path d="M12 13v5"></path>
+            <path d="M8 21h8"></path>
+            <path d="M9 18h6"></path>
+        </svg>
+    </a>
+</nav>
+
+<main>
+    <section class="page-heading">
+        <p class="eyebrow">YOUR NEWSFLASH IDENTITY</p>
+        <h1>Your profile!</h1>
+        <p class="subtitle">Your little corner of the news universe.</p>
+    </section>
+
+    <section class="profile-card">
+        <div class="profile-avatar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
+            </svg>
+        </div>
+
+        <h2>{{ display_name }}</h2>
+        <p class="profile-note">
+            Your very own automatically assigned username.
+        </p>
+    </section>
+
+    <section class="xp-card">
+        <div class="xp-card-heading">
+            <p class="eyebrow">YOUR READER RANK</p>
+            <span class="level-number" id="level-number">LEVEL {{ level }}</span>
+        </div>
+
+        <div class="level-display">
+            <div class="level-medal">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                    <path d="M19 5h26l-3 20H22L19 5Z"></path>
+                    <path d="m19 5-9 3 8 19 9-5"></path>
+                    <path d="m45 5 9 3-8 19-9-5"></path>
+                    <circle cx="32" cy="39" r="16"></circle>
+                    <path d="m32 29 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z"></path>
+                </svg>
+                <span id="level-medal-number">{{ level }}</span>
+            </div>
+
+            <div class="level-description">
+                <h2 id="level-title">{{ level_title }}</h2>
+                <p>Keep reading. Keep discovering.</p>
+            </div>
+        </div>
+
+        <div class="xp-total">
+            <div class="xp-total-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m12 2 2.8 6.2L21 11l-6.2 2.8L12 20l-2.8-6.2L3 11l6.2-2.8L12 2Z"></path>
+                    <path d="m19 16 1.2 2.8L23 20l-2.8 1.2L19 24l-1.2-2.8L15 20l2.8-1.2L19 16Z"></path>
+                </svg>
+            </div>
+            <div>
+                <span class="xp-total-number" id="xp-total">{{ total_xp }}</span>
+                <span class="xp-total-label">TOTAL XP EARNED</span>
+            </div>
+        </div>
+
+        <div class="xp-progress-section">
+            <div class="xp-progress-labels">
+                <span>LEVEL PROGRESS</span>
+                <span id="xp-progress-text">
+                    {% if max_level %}
+                        MAX LEVEL
+                    {% else %}
+                        {{ xp_into_level }} / {{ next_level_xp - current_level_xp }} XP
+                    {% endif %}
+                </span>
+            </div>
+
+            <div class="xp-progress-track">
+                <div
+                    class="xp-progress-fill"
+                    id="xp-progress-fill"
+                    style="width: {{ progress_percent }}%;"
+                ></div>
+            </div>
+
+            <p class="xp-next-level" id="xp-next-level">
+                {% if max_level %}
+                    You've reached the highest level!
+                {% else %}
+                    <strong>{{ xp_needed }} XP</strong> until Level {{ level + 1 }}
+                {% endif %}
+            </p>
+        </div>
+    </section>
+
+<section class="profile-stat">
+    <div class="profile-stat-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5v-17Z"></path>
+            <path d="M4 17a2.5 2.5 0 0 1 2.5-2.5H20"></path>
+            <path d="M8 6h8M8 10h7"></path>
+        </svg>
+    </div>
+    <span class="profile-stat-number" id="articles-read">{{ articles_read }}</span>
+    <span class="profile-stat-label">UNIQUE ARTICLES YOU'VE OPENED</span>
+</section>
+
+    <footer>
+        <p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p>
+        <p>Stories belong to their respective publishers. Go read them!</p>
+    </footer>
+</main>
+
+<script>
+async function updateProfileStats() {
+    try {
+        const response = await fetch("/api/me/stats");
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        document.getElementById("articles-read").textContent =
+            data.articles_read;
+
+        document.getElementById("xp-total").textContent = data.xp;
+
+        document.getElementById("level-number").textContent =
+            `LEVEL ${data.level}`;
+
+        document.getElementById("level-medal-number").textContent =
+            data.level;
+
+        document.getElementById("level-title").textContent =
+            data.level_title;
+
+        document.getElementById("xp-progress-fill").style.width =
+            `${data.progress_percent}%`;
+
+        document.getElementById("xp-progress-text").textContent =
+            data.max_level
+                ? "MAX LEVEL"
+                : `${data.xp_into_level} / ${data.next_level_xp - data.current_level_xp} XP`;
+
+        document.getElementById("xp-next-level").innerHTML =
+            data.max_level
+                ? "You've reached the highest level!"
+                : `<strong>${data.xp_needed} XP</strong> until Level ${data.level + 1}`;
+    } catch (error) {
+        console.error("Could not update profile stats:", error);
+    }
+}
+
+window.addEventListener("focus", updateProfileStats);
+window.addEventListener("pageshow", updateProfileStats);
+</script>
+
+</body>
+</html>

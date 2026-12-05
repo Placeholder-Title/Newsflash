@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import sqlite3
+import os
 import sys
 from datetime import datetime, timezone
 from calendar import timegm
@@ -14,9 +15,14 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import feedparser
 import requests
 
-BASE_DIR = Path(__file__).resolve().parenthttp://127.0.0.1:5000
+BASE_DIR = Path(__file__).resolve().parent
 SOURCES_FILE = BASE_DIR / "sources.json"
-DB_FILE = BASE_DIR / "data" / "news.db"
+DB_FILE = Path(
+    os.environ.get(
+        "NEWSFLASH_DB_PATH",
+        str(BASE_DIR / "data" / "news.db")
+    )
+)
 USER_AGENT = "DailyNewsCurator/0.1 (+https://github.com/your-username/news-curator)"
 
 
