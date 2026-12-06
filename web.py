@@ -283,6 +283,26 @@ def initialise_tracking_database():
 
 CREATE INDEX IF NOT EXISTS idx_xp_transactions_visitor
 ON xp_transactions(visitor_id);
+
+            CREATE TABLE IF NOT EXISTS editions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                edition_date TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                model TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS edition_articles (
+                edition_id INTEGER NOT NULL REFERENCES editions(id) ON DELETE CASCADE,
+                article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                score REAL NOT NULL,
+                reason TEXT,
+                PRIMARY KEY (edition_id, article_id),
+                UNIQUE (edition_id, position)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_edition_articles_article
+                ON edition_articles(article_id);
         """)
                 # Add display names to existing visitor databases.
         visitor_columns = {
@@ -363,13 +383,29 @@ def save_visitor_cookie(response):
 # ========================================
 
 def get_articles():
+    """
+    Return the 25 articles belonging to the latest published NEWSFLASH edition.
+
+    The RSS database may contain thousands of articles, but the homepage should
+    show only the curated daily edition shared by every visitor.
+    """
     if not DB_PATH.exists():
-        return [], 0
+        return [], 0, None
 
     with get_db() as conn:
         total = conn.execute(
             "SELECT COUNT(*) FROM articles"
         ).fetchone()[0]
+
+        edition = conn.execute("""
+            SELECT id, edition_date
+            FROM editions
+            ORDER BY edition_date DESC
+            LIMIT 1
+        """).fetchone()
+
+        if edition is None:
+            return [], total, None
 
         rows = conn.execute("""
             SELECT
@@ -381,39 +417,30 @@ def get_articles():
                 a.published_at,
                 a.first_seen_at,
                 GROUP_CONCAT(DISTINCT s.name) AS sources
-            FROM articles a
+            FROM edition_articles ea
+            JOIN articles a ON a.id = ea.article_id
             LEFT JOIN article_sources x ON x.article_id = a.id
             LEFT JOIN sources s ON s.id = x.source_id
-            GROUP BY a.id
-        """).fetchall()
+            WHERE ea.edition_id = ?
+            GROUP BY a.id, ea.position
+            ORDER BY ea.position ASC
+        """, (edition["id"],)).fetchall()
 
     articles = [dict(row) for row in rows]
 
-    def sort_date(article):
+    for article in articles:
+        article["sources"] = article["sources"] or "Unknown source"
         value = article["published_at"] or article["first_seen_at"]
 
         try:
             dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
-            return dt.timestamp()
-        except (ValueError, AttributeError):
-            return 0
-
-    articles.sort(key=sort_date, reverse=True)
-
-    for article in articles:
-        article["sources"] = article["sources"] or "Unknown source"
-
-        value = article["published_at"] or article["first_seen_at"]
-
-        try:
-            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
             article["date"] = dt.strftime("%d %b %Y")
         except (ValueError, AttributeError):
             article["date"] = "Date unavailable"
 
-    return articles[:20], total
+    return articles, total, edition["edition_date"]
 
 
 # ========================================
@@ -422,7 +449,7 @@ def get_articles():
 
 @app.route("/")
 def index():
-    articles, total = get_articles()
+    articles, total, edition_date = get_articles()
 
     visitor_id = g.visitor_id
 

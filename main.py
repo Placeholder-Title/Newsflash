@@ -3,35 +3,50 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import sqlite3
-import os
 import sys
-from datetime import datetime, timezone
-from calendar import timegm
+import time
+from datetime import datetime, timedelta, timezone, time as local_time
 from pathlib import Path
+from calendar import timegm
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from zoneinfo import ZoneInfo
 
 import feedparser
 import requests
+from openai import OpenAI
 
 BASE_DIR = Path(__file__).resolve().parent
 SOURCES_FILE = BASE_DIR / "sources.json"
-DB_FILE = Path(
-    os.environ.get(
-        "NEWSFLASH_DB_PATH",
-        str(BASE_DIR / "data" / "news.db")
-    )
-)
-USER_AGENT = "DailyNewsCurator/0.1 (+https://github.com/your-username/news-curator)"
+DB_FILE = Path(os.environ.get("NEWSFLASH_DB_PATH", str(BASE_DIR / "data" / "news.db")))
+
+USER_AGENT = "NEWSFLASH/1.0 (+https://github.com/Placeholder-Title/Newsflash)"
+TIMEZONE = ZoneInfo("Asia/Kolkata")
+EDITION_TIME = local_time(6, 0)
+FETCH_INTERVAL_MINUTES = int(os.environ.get("RSS_INTERVAL_MINUTES", "30"))
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
+ARTICLES_PER_EDITION = 25
+SCORING_BATCH_SIZE = 25
+MAX_SCORING_PER_CYCLE = 500
+SELECTION_POOL_SIZE = 150
 
 
 def configure_logging() -> None:
     logging.basicConfig(
-        level=logging.INFO,
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s | %(levelname)s | %(message)s",
-        datefmt="%H:%M:%S",
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def iso_utc(value: datetime | None = None) -> str:
+    return (value or now_utc()).astimezone(timezone.utc).isoformat()
 
 
 def load_sources() -> list[dict]:
@@ -43,35 +58,31 @@ def load_sources() -> list[dict]:
 
 
 def canonicalise_url(url: str) -> str:
-    """Remove fragments and common tracking parameters for URL deduplication."""
     parts = urlsplit(url.strip())
-    tracking_prefixes = ("utm_",)
     tracking_names = {"fbclid", "gclid", "mc_cid", "mc_eid"}
     query = [
-        (key, value)
-        for key, value in parse_qsl(parts.query, keep_blank_values=True)
-        if key.lower() not in tracking_names
-        and not key.lower().startswith(tracking_prefixes)
+        (key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key.lower() not in tracking_names and not key.lower().startswith("utm_")
     ]
     return urlunsplit((
-        parts.scheme.lower(),
-        parts.netloc.lower(),
-        parts.path.rstrip("/") or "/",
-        urlencode(query, doseq=True),
-        "",
+        parts.scheme.lower(), parts.netloc.lower(),
+        parts.path.rstrip("/") or "/", urlencode(query, doseq=True), "",
     ))
 
 
 def connect_db() -> sqlite3.Connection:
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_FILE)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    conn = sqlite3.connect(DB_FILE, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 30000")
+    return conn
 
 
-def initialise_database(connection: sqlite3.Connection) -> None:
-    connection.executescript("""
+def initialise_database(conn: sqlite3.Connection) -> None:
+    # Preserve the existing NEWSFLASH tables and add only the AI/edition data.
+    conn.executescript("""
         CREATE TABLE IF NOT EXISTS sources (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL UNIQUE,
@@ -96,10 +107,43 @@ def initialise_database(connection: sqlite3.Connection) -> None:
             PRIMARY KEY (article_id, source_id)
         );
 
-        CREATE INDEX IF NOT EXISTS idx_articles_published
-            ON articles(published_at);
+        CREATE INDEX IF NOT EXISTS idx_articles_published ON articles(published_at);
+
+        CREATE TABLE IF NOT EXISTS editions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            edition_date TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            model TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS edition_articles (
+            edition_id INTEGER NOT NULL REFERENCES editions(id) ON DELETE CASCADE,
+            article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            score REAL NOT NULL,
+            reason TEXT,
+            PRIMARY KEY (edition_id, article_id),
+            UNIQUE (edition_id, position)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_edition_articles_article
+            ON edition_articles(article_id);
     """)
-    connection.commit()
+
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(articles)")}
+    additions = {
+        "ai_interest": "REAL",
+        "ai_novelty": "REAL",
+        "ai_significance": "REAL",
+        "ai_score": "REAL",
+        "ai_category": "TEXT",
+        "ai_reason": "TEXT",
+        "ai_scored_at": "TEXT",
+    }
+    for name, sql_type in additions.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE articles ADD COLUMN {name} {sql_type}")
+    conn.commit()
 
 
 def parse_published(entry: dict) -> str | None:
@@ -113,160 +157,451 @@ def fetch_feed(source: dict) -> list[dict]:
     response = requests.get(
         source["feed_url"],
         headers={"User-Agent": USER_AGENT},
-        timeout=20,
+        timeout=25,
     )
     response.raise_for_status()
     parsed = feedparser.parse(response.content)
     if parsed.bozo and not parsed.entries:
-        raise ValueError(f"Feed could not be parsed: {parsed.bozo_exception}")
+        raise ValueError(f"Feed parse failed: {parsed.bozo_exception}")
 
-    articles = []
+    found = []
     for entry in parsed.entries:
         title = (entry.get("title") or "").strip()
         url = (entry.get("link") or "").strip()
         if not title or not url:
             continue
-
-        # RSS descriptions can contain HTML; feedparser exposes a useful
-        # plain-text summary in many feeds, but we keep it short for now.
         summary = entry.get("summary") or entry.get("description") or ""
         summary = re.sub(r"<[^>]+>", " ", summary)
         summary = re.sub(r"\s+", " ", summary).strip()
-
-        articles.append({
+        found.append({
             "title": title,
             "url": url,
             "canonical_url": canonicalise_url(url),
-            "summary": summary[:5000],
+            "summary": summary[:3500],
             "author": entry.get("author"),
             "published_at": parse_published(entry),
         })
-    return articles
+    return found
 
 
-def save_articles(connection: sqlite3.Connection, source: dict, articles: list[dict]) -> tuple[int, int]:
-    now = datetime.now(timezone.utc).isoformat()
-    connection.execute(
-        """
+def save_articles(conn: sqlite3.Connection, source: dict, articles: list[dict]) -> tuple[int, list[int]]:
+    conn.execute("""
         INSERT INTO sources (name, feed_url, category)
         VALUES (?, ?, ?)
         ON CONFLICT(name) DO UPDATE SET
             feed_url = excluded.feed_url,
             category = excluded.category
-        """,
-        (source["name"], source["feed_url"], source.get("category")),
-    )
-    source_id = connection.execute(
+    """, (source["name"], source["feed_url"], source.get("category")))
+    source_id = conn.execute(
         "SELECT id FROM sources WHERE name = ?", (source["name"],)
     ).fetchone()["id"]
 
     inserted = 0
-    linked = 0
+    new_ids = []
     for article in articles:
-        cursor = connection.execute(
-            """
+        cursor = conn.execute("""
             INSERT OR IGNORE INTO articles
                 (canonical_url, title, url, summary, author, published_at, first_seen_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                article["canonical_url"],
-                article["title"],
-                article["url"],
-                article["summary"],
-                article["author"],
-                article["published_at"],
-                now,
-            ),
-        )
-        inserted += cursor.rowcount
-        article_row = connection.execute(
+        """, (
+            article["canonical_url"], article["title"], article["url"],
+            article["summary"], article["author"], article["published_at"], iso_utc(),
+        ))
+        if cursor.rowcount == 1:
+            inserted += 1
+            new_ids.append(cursor.lastrowid)
+
+        row = conn.execute(
             "SELECT id FROM articles WHERE canonical_url = ?",
             (article["canonical_url"],),
         ).fetchone()
-        if article_row:
-            link_cursor = connection.execute(
-                """
-                INSERT OR IGNORE INTO article_sources (article_id, source_id)
-                VALUES (?, ?)
-                """,
-                (article_row["id"], source_id),
+        if row:
+            conn.execute(
+                "INSERT OR IGNORE INTO article_sources (article_id, source_id) VALUES (?, ?)",
+                (row["id"], source_id),
             )
-            linked += link_cursor.rowcount
-
-    connection.commit()
-    return inserted, linked
+    conn.commit()
+    return inserted, new_ids
 
 
-def show_recent(connection: sqlite3.Connection, limit: int) -> None:
-    rows = connection.execute(
-        """
-        SELECT a.title, a.url, a.published_at,
-               GROUP_CONCAT(s.name, ', ') AS sources
-        FROM articles a
-        LEFT JOIN article_sources x ON x.article_id = a.id
-        LEFT JOIN sources s ON s.id = x.source_id
-        GROUP BY a.id
-        ORDER BY COALESCE(a.published_at, a.first_seen_at) DESC
-        LIMIT ?
-        """,
-        (limit,),
-    ).fetchall()
-
-    print(f"\nLatest {len(rows)} articles in the database:\n")
-    for index, row in enumerate(rows, start=1):
-        print(f"{index:>2}. {row['title']}")
-        print(f"    Source: {row['sources'] or 'Unknown'}")
-        print(f"    Published: {row['published_at'] or 'Date unavailable'}")
-        print(f"    {row['url']}\n")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Fetch articles from configured RSS feeds.")
-    parser.add_argument("--limit", type=int, default=10, help="Number of recent articles to display.")
-    parser.add_argument("--list-only", action="store_true", help="Only display articles already in the database.")
-    args = parser.parse_args()
-
-    configure_logging()
-    connection = connect_db()
-    initialise_database(connection)
-
-    if args.list_only:
-        show_recent(connection, args.limit)
-        connection.close()
-        return 0
-
-    sources = load_sources()
+def fetch_once(conn: sqlite3.Connection, sources: list[dict]) -> list[int]:
     total_seen = 0
     total_inserted = 0
     failures = 0
+    new_ids: list[int] = []
 
-    print(f"Fetching from {len(sources)} configured feeds...\n")
+    logging.info("Fetching %d RSS feeds", len(sources))
     for source in sources:
         try:
-            articles = fetch_feed(source)
-            inserted, linked = save_articles(connection, source, articles)
-            total_seen += len(articles)
+            entries = fetch_feed(source)
+            inserted, ids = save_articles(conn, source, entries)
+            total_seen += len(entries)
             total_inserted += inserted
-            logging.info(
-                "%s: fetched %d entries, added %d new articles",
-                source["name"], len(articles), inserted
-            )
-        except (requests.RequestException, ValueError, KeyError) as error:
+            new_ids.extend(ids)
+            logging.info("%s: %d entries, %d new", source["name"], len(entries), inserted)
+        except Exception:
             failures += 1
-            logging.error("%s: %s", source.get("name", "Unknown source"), error)
+            logging.exception("Feed failed: %s", source.get("name", "unknown"))
 
-    total_articles = connection.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-    print("\nFetch complete.")
-    print(f"Entries received: {total_seen}")
-    print(f"New unique articles: {total_inserted}")
-    print(f"Feed failures: {failures}")
-    print(f"Total articles stored: {total_articles}")
-    print(f"Database: {DB_FILE}")
+    total = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+    logging.info(
+        "RSS cycle complete | seen=%d new=%d failures=%d database_total=%d",
+        total_seen, total_inserted, failures, total,
+    )
+    return new_ids
 
-    show_recent(connection, args.limit)
-    connection.close()
-    return 1 if failures == len(sources) and sources else 0
+
+def get_openai_client() -> OpenAI:
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise RuntimeError("OPENAI_API_KEY is not set.")
+    return OpenAI()
+
+
+def extract_json(text: str) -> dict:
+    text = (text or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
+
+
+def call_json(client: OpenAI, prompt: str, max_output_tokens: int = 5000) -> dict:
+    response = client.responses.create(
+        model=MODEL,
+        input=prompt,
+        text={"format": {"type": "json_object"}},
+        max_output_tokens=max_output_tokens,
+    )
+    return extract_json(response.output_text)
+
+
+def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE) -> int:
+    rows = conn.execute("""
+        SELECT a.id, a.title, a.summary, a.published_at,
+               GROUP_CONCAT(DISTINCT s.name) AS source_names,
+               GROUP_CONCAT(DISTINCT s.category) AS source_categories
+        FROM articles a
+        LEFT JOIN article_sources x ON x.article_id = a.id
+        LEFT JOIN sources s ON s.id = x.source_id
+        WHERE a.ai_scored_at IS NULL
+          AND a.first_seen_at >= ?
+        GROUP BY a.id
+        ORDER BY a.first_seen_at DESC
+        LIMIT ?
+    """, (iso_utc(now_utc() - timedelta(hours=36)), limit)).fetchall()
+
+    if not rows:
+        return 0
+
+    client = get_openai_client()
+    scored = 0
+    for start in range(0, len(rows), SCORING_BATCH_SIZE):
+        batch = rows[start:start + SCORING_BATCH_SIZE]
+        payload = [{
+            "id": row["id"],
+            "title": row["title"],
+            "summary": (row["summary"] or "")[:1800],
+            "published_at": row["published_at"],
+            "sources": row["source_names"] or "Unknown",
+            "categories": row["source_categories"] or "general",
+        } for row in batch]
+
+        prompt = f"""
+You are the editorial evaluator for NEWSFLASH, a daily news discovery site.
+Evaluate each article using only the supplied headline, summary and source metadata.
+Do not reward sensationalism, outrage, celebrity gossip or clickbait.
+NEWSFLASH values stories that are genuinely interesting, consequential, surprising,
+underreported, useful, or help readers understand the world. Include serious news,
+science, technology, culture, environment, and unusual overlooked stories.
+Do not penalise a story merely because it is from India or a less globally famous outlet.
+
+Return ONLY a JSON object with this shape:
+{{
+  "articles": [
+    {{
+      "id": 123,
+      "interest": 1,
+      "novelty": 1,
+      "significance": 1,
+      "category": "world",
+      "reason": "A concise editorial explanation, max 18 words."
+    }}
+  ]
+}}
+All three scores must be integers from 1 (low) to 10 (high).
+Include exactly one result for each supplied id. Do not invent ids.
+Articles:
+{json.dumps(payload, ensure_ascii=False)}
+"""
+        try:
+            result = call_json(client, prompt, max_output_tokens=3500)
+            returned = {int(item["id"]): item for item in result.get("articles", [])}
+            with conn:
+                for row in batch:
+                    item = returned.get(row["id"])
+                    if not item:
+                        continue
+                    interest = max(1, min(10, int(item["interest"])))
+                    novelty = max(1, min(10, int(item["novelty"])))
+                    significance = max(1, min(10, int(item["significance"])))
+                    score = round(interest * 0.50 + novelty * 0.30 + significance * 0.20, 2)
+                    conn.execute("""
+                        UPDATE articles
+                        SET ai_interest=?, ai_novelty=?, ai_significance=?,
+                            ai_score=?, ai_category=?, ai_reason=?, ai_scored_at=?
+                        WHERE id=? AND ai_scored_at IS NULL
+                    """, (
+                        interest, novelty, significance, score,
+                        str(item.get("category") or "general")[:40],
+                        str(item.get("reason") or "")[:300],
+                        iso_utc(), row["id"],
+                    ))
+                    scored += 1
+            logging.info("AI scored %d/%d articles in batch", len(returned), len(batch))
+        except Exception:
+            logging.exception("AI scoring batch failed; these articles will be retried")
+            # Continue with later batches; failed rows remain unscored for retry.
+    return scored
+
+
+def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.Row]:
+    cutoff = iso_utc(now_utc() - timedelta(hours=36))
+    return conn.execute("""
+        SELECT a.id, a.title, a.summary, a.url, a.ai_score,
+               a.ai_interest, a.ai_novelty, a.ai_significance,
+               a.ai_category, a.ai_reason,
+               GROUP_CONCAT(DISTINCT s.name) AS source_names
+        FROM articles a
+        LEFT JOIN article_sources x ON x.article_id = a.id
+        LEFT JOIN sources s ON s.id = x.source_id
+        WHERE a.ai_scored_at IS NOT NULL
+          AND a.ai_score IS NOT NULL
+          AND a.first_seen_at >= ?
+          AND NOT EXISTS (
+              SELECT 1
+              FROM edition_articles ea
+              JOIN editions e ON e.id = ea.edition_id
+              WHERE ea.article_id = a.id
+                AND e.edition_date >= date(?, '-7 days')
+          )
+        GROUP BY a.id
+        ORDER BY a.ai_score DESC, a.first_seen_at DESC
+        LIMIT ?
+    """, (cutoff, edition_date, SELECTION_POOL_SIZE)).fetchall()
+
+
+def choose_edition_articles(conn: sqlite3.Connection, edition_date: str) -> list[dict]:
+    candidates = get_candidates(conn, edition_date)
+    if len(candidates) < ARTICLES_PER_EDITION:
+        raise RuntimeError(
+            f"Only {len(candidates)} scored candidates available; need {ARTICLES_PER_EDITION}."
+        )
+
+    client = get_openai_client()
+    payload = [{
+        "id": row["id"],
+        "title": row["title"],
+        "summary": (row["summary"] or "")[:900],
+        "sources": row["source_names"] or "Unknown",
+        "category": row["ai_category"] or "general",
+        "score": row["ai_score"],
+        "reason": row["ai_reason"] or "",
+    } for row in candidates]
+
+    prompt = f"""
+You are the editor assembling NEWSFLASH's daily edition for {edition_date}.
+Choose exactly {ARTICLES_PER_EDITION} article IDs from the candidate list.
+
+Editorial goals:
+- Maximise genuine reader interest, discovery, novelty and public significance.
+- Prefer a varied edition: world affairs, India, science, technology, environment,
+  culture and other meaningful topics where available.
+- Include a balance of serious consequential reporting and surprising/overlooked stories.
+- Avoid selecting multiple articles about the same event, announcement or underlying story.
+- Avoid near-duplicate headlines even when they come from different publishers.
+- Do not select an article solely because its numeric score is high.
+- Do not overfill the edition with one category or one publisher.
+- Do not invent stories or IDs.
+
+Return ONLY JSON:
+{{"article_ids": [id1, id2, ...]}}
+Return exactly {ARTICLES_PER_EDITION} distinct IDs, all from the supplied candidates.
+Candidates:
+{json.dumps(payload, ensure_ascii=False)}
+"""
+    result = call_json(client, prompt, max_output_tokens=1200)
+    ids = result.get("article_ids", [])
+    valid_ids = {row["id"] for row in candidates}
+    chosen = []
+    for value in ids:
+        try:
+            article_id = int(value)
+        except (TypeError, ValueError):
+            continue
+        if article_id in valid_ids and article_id not in chosen:
+            chosen.append(article_id)
+    if len(chosen) != ARTICLES_PER_EDITION:
+        raise RuntimeError(
+            f"AI returned {len(chosen)} valid unique articles; expected {ARTICLES_PER_EDITION}. "
+            "No edition was published."
+        )
+
+    by_id = {row["id"]: row for row in candidates}
+    return [{
+        "id": article_id,
+        "score": float(by_id[article_id]["ai_score"]),
+        "reason": by_id[article_id]["ai_reason"] or "",
+    } for article_id in chosen]
+
+
+def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None = None) -> bool:
+    now_local = now_local or datetime.now(TIMEZONE)
+    edition_date = now_local.date().isoformat()
+
+    existing = conn.execute(
+        "SELECT id FROM editions WHERE edition_date = ?", (edition_date,)
+    ).fetchone()
+    if existing:
+        logging.info("Edition %s already exists; skipping", edition_date)
+        return True
+
+    selected = choose_edition_articles(conn, edition_date)
+
+    # Insert the edition and all 25 articles atomically. A failure leaves no partial edition.
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        cursor = conn.execute(
+            "INSERT INTO editions (edition_date, created_at, model) VALUES (?, ?, ?)",
+            (edition_date, iso_utc(), MODEL),
+        )
+        edition_id = cursor.lastrowid
+        for position, item in enumerate(selected, start=1):
+            conn.execute("""
+                INSERT INTO edition_articles (edition_id, article_id, position, score, reason)
+                VALUES (?, ?, ?, ?, ?)
+            """, (edition_id, item["id"], position, item["score"], item["reason"]))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    logging.info("Published NEWSFLASH edition %s with exactly %d articles",
+                 edition_date, len(selected))
+    return True
+
+
+def edition_exists(conn: sqlite3.Connection, date_string: str) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM editions WHERE edition_date = ?", (date_string,)
+    ).fetchone() is not None
+
+
+def show_edition(conn: sqlite3.Connection, date_string: str | None = None) -> None:
+    if date_string is None:
+        row = conn.execute("SELECT edition_date FROM editions ORDER BY edition_date DESC LIMIT 1").fetchone()
+        if not row:
+            print("No editions have been published yet.")
+            return
+        date_string = row["edition_date"]
+
+    rows = conn.execute("""
+        SELECT ea.position, a.title, a.url, ea.score, ea.reason
+        FROM editions e
+        JOIN edition_articles ea ON ea.edition_id = e.id
+        JOIN articles a ON a.id = ea.article_id
+        WHERE e.edition_date = ?
+        ORDER BY ea.position
+    """, (date_string,)).fetchall()
+
+    print(f"\nNEWSFLASH edition: {date_string} ({len(rows)} articles)\n")
+    for row in rows:
+        print(f"{row['position']:02}. [{row['score']:.2f}] {row['title']}")
+        print(f"    {row['url']}\n")
+
+
+def run_cycle(conn: sqlite3.Connection) -> None:
+    sources = load_sources()
+    fetch_once(conn, sources)
+    scored = score_unscored_articles(conn)
+    logging.info("AI scoring cycle finished; newly scored: %d", scored)
+
+
+def run_worker(conn: sqlite3.Connection, interval_minutes: int) -> None:
+    logging.info(
+        "NEWSFLASH worker started | model=%s | RSS interval=%dm | edition=%s IST",
+        MODEL, interval_minutes, EDITION_TIME.strftime("%H:%M"),
+    )
+    next_fetch = 0.0
+    last_edition_attempt = 0.0
+
+    while True:
+        monotonic_now = time.monotonic()
+        if monotonic_now >= next_fetch:
+            try:
+                run_cycle(conn)
+            except Exception:
+                logging.exception("RSS/AI cycle failed")
+            next_fetch = time.monotonic() + interval_minutes * 60
+
+        local_now = datetime.now(TIMEZONE)
+        today = local_now.date().isoformat()
+        seconds_since_attempt = monotonic_now - last_edition_attempt
+        if (
+            local_now.time() >= EDITION_TIME
+            and not edition_exists(conn, today)
+            and seconds_since_attempt >= 300
+        ):
+            try:
+                # Catch up on any pending articles before making today's edition.
+                score_unscored_articles(conn)
+                publish_daily_edition(conn, local_now)
+            except Exception:
+                logging.exception(
+                    "Could not publish edition %s; will retry in five minutes", today
+                )
+            last_edition_attempt = time.monotonic()
+
+        time.sleep(20)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="NEWSFLASH RSS + AI daily edition worker")
+    parser.add_argument("--worker", action="store_true",
+                        help="Continuously fetch RSS and publish the 6 AM IST edition.")
+    parser.add_argument("--fetch-once", action="store_true",
+                        help="Fetch RSS once and score newly collected articles.")
+    parser.add_argument("--publish-now", action="store_true",
+                        help="Create today's 25-article edition immediately.")
+    parser.add_argument("--list-edition", action="store_true",
+                        help="Display the latest published edition.")
+    parser.add_argument("--interval", type=int, default=FETCH_INTERVAL_MINUTES,
+                        help="Minutes between RSS fetches (default: 30).")
+    args = parser.parse_args()
+
+    configure_logging()
+    if args.interval < 1:
+        parser.error("--interval must be at least one minute.")
+
+    conn = connect_db()
+    initialise_database(conn)
+    try:
+        if args.list_edition:
+            show_edition(conn)
+            return 0
+        if args.fetch_once:
+            run_cycle(conn)
+            return 0
+        if args.publish_now:
+            score_unscored_articles(conn)
+            publish_daily_edition(conn)
+            return 0
+        # Default to the worker so the deployment start command can simply run main.py.
+        run_worker(conn, args.interval)
+    except KeyboardInterrupt:
+        logging.info("NEWSFLASH worker stopped.")
+    finally:
+        conn.close()
+    return 0
 
 
 if __name__ == "__main__":

@@ -23,5 +23,65 @@
     "name": "The Indian Express - India",
     "feed_url": "https://indianexpress.com/section/india/feed/",
     "category": "india"
+  },
+  {
+    "name": "Al Jazeera English",
+    "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "category": "world"
+  },
+  {
+    "name": "Deutsche Welle",
+    "feed_url": "https://rss.dw.com/xml/rss-en-all",
+    "category": "world"
+  },
+  {
+    "name": "NPR News",
+    "feed_url": "https://feeds.npr.org/1001/rss.xml",
+    "category": "world"
+  },
+  {
+    "name": "The Hindu",
+    "feed_url": "https://www.thehindu.com/feeder/default.rss",
+    "category": "india"
+  },
+  {
+    "name": "Ars Technica",
+    "feed_url": "https://feeds.arstechnica.com/arstechnica/index",
+    "category": "technology"
+  },
+  {
+    "name": "The Verge",
+    "feed_url": "https://www.theverge.com/rss/index.xml",
+    "category": "technology"
+  },
+  {
+    "name": "TechCrunch",
+    "feed_url": "https://techcrunch.com/feed/",
+    "category": "technology"
+  },
+  {
+    "name": "MIT Technology Review",
+    "feed_url": "https://www.technologyreview.com/feed/",
+    "category": "technology"
+  },
+  {
+    "name": "NASA",
+    "feed_url": "https://www.nasa.gov/news-release/feed/",
+    "category": "science"
+  },
+  {
+    "name": "Quanta Magazine",
+    "feed_url": "https://www.quantamagazine.org/feed/",
+    "category": "science"
+  },
+  {
+    "name": "ScienceDaily",
+    "feed_url": "https://www.sciencedaily.com/rss/all.xml",
+    "category": "science"
+  },
+  {
+    "name": "Nature",
+    "feed_url": "https://www.nature.com/nature.rss",
+    "category": "science"
   }
 ]
