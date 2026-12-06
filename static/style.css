@@ -1529,4 +1529,10 @@ footer p {
     .impact-activity { padding: 17px 12px 14px; }
     .impact-chart { gap: 7px; height: 160px; }
 }
-.main-nav .nav-button svg rect { fill: #F5A642; stroke: currentColor; }
+
+
+
+/* Keep the Impact navigation mark lighter than the other icons. */
+.main-nav .nav-button .impact-nav-icon {
+    stroke-width: 1.8;
+}
