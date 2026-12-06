@@ -1,0 +1,25 @@
+--- web.py
++++ web.py
+@@ -908,6 +908,22 @@
+     }
+ 
+ 
++@app.route("/api/me/read-articles")
++def my_read_articles():
++    """Return article IDs this visitor has previously opened."""
++    with get_db() as conn:
++        rows = conn.execute(
++            """
++            SELECT article_id
++            FROM visitor_articles
++            WHERE visitor_id = ?
++            """,
++            (g.visitor_id,),
++        ).fetchall()
++
++    return {"article_ids": [row["article_id"] for row in rows]}
++
++
+ @app.route("/api/me/daily")
+ def my_daily_stats():
+     requested_month = request.args.get("month")

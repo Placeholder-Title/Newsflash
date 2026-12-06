@@ -665,11 +665,18 @@ def index():
             (visitor_id,),
         ).fetchone()[0]
 
+        # Count unique article discoveries across all visitors.
+        # A visitor/article pair is stored only once in visitor_articles.
+        global_articles_discovered = conn.execute(
+            "SELECT COUNT(*) FROM visitor_articles"
+        ).fetchone()[0]
+
     return render_template(
         "index.html",
         articles=articles,
         total=total,
         articles_read=articles_read,
+        global_articles_discovered=global_articles_discovered,
         edition_date=edition_date,
     )
 
@@ -889,6 +896,22 @@ def my_stats():
         "xp": total_xp,
         **level_info,
     }
+
+
+@app.route("/api/me/read-articles")
+def my_read_articles():
+    """Return article IDs this visitor has previously opened."""
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT article_id
+            FROM visitor_articles
+            WHERE visitor_id = ?
+            """,
+            (g.visitor_id,),
+        ).fetchall()
+
+    return {"article_ids": [row["article_id"] for row in rows]}
 
 
 @app.route("/api/me/daily")

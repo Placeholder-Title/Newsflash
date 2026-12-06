@@ -1,0 +1,21 @@
+--- a/web.py
++++ b/web.py
+@@ -679,11 +679,18 @@
+             (visitor_id,),
+         ).fetchone()[0]
+ 
++        # Count unique article discoveries across all visitors.
++        # A visitor/article pair is stored only once in visitor_articles.
++        global_articles_discovered = conn.execute(
++            "SELECT COUNT(*) FROM visitor_articles"
++        ).fetchone()[0]
++
+     return render_template(
+         "index.html",
+         articles=articles,
+         total=total,
+         articles_read=articles_read,
++        global_articles_discovered=global_articles_discovered,
+         edition_date=edition_date,
+     )
+ 
