@@ -3,7 +3,8 @@ import secrets
 import os
 
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from flask import (
     Flask,
@@ -30,15 +31,27 @@ COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 XP_PER_ARTICLE = 10
 
+# Stage 2: sequential daily goals. Counts are incremental: 3, then 5 more,
+# then 10 more (cumulative thresholds 3, 8, and 18).
+IST = ZoneInfo("Asia/Kolkata")
+DAILY_GOALS = (
+    {"key": "goal_3", "target": 3, "reward": 10, "label": "Getting Started"},
+    {"key": "goal_5", "target": 5, "reward": 20, "label": "Curious Reader"},
+    {"key": "goal_10", "target": 10, "reward": 40, "label": "News Enthusiast"},
+)
+DAILY_GOAL_THRESHOLDS = (3, 8, 18)
+
+# Keep these XP thresholds stable: existing readers retain their progress.
+# Each level has a distinct, locally-rendered SVG emblem in profile.html.
 LEVELS = [
-    (1, 0, "Newcomer"),
-    (2, 100, "Curious"),
-    (3, 300, "Explorer"),
-    (4, 600, "Investigator"),
-    (5, 1000, "News Junkie"),
-    (6, 1600, "Informed"),
-    (7, 2400, "World Watcher"),
-    (8, 3500, "News Legend"),
+    (1, 0, "Page Turner", "page-turner"),
+    (2, 100, "Curious Cat", "curious-cat"),
+    (3, 300, "Story Scout", "story-scout"),
+    (4, 600, "Fact Finder", "fact-finder"),
+    (5, 1000, "Headline Hunter", "headline-hunter"),
+    (6, 1600, "World Watcher", "world-watcher"),
+    (7, 2400, "Press Maverick", "press-maverick"),
+    (8, 3500, "Newsflash Legend", "newsflash-legend"),
 ]
 
 
@@ -57,6 +70,7 @@ def get_level_info(total_xp):
         return {
             "level": current[0],
             "level_title": current[2],
+            "level_icon": current[3],
             "current_level_xp": current[1],
             "next_level_xp": current[1],
             "xp_into_level": total_xp - current[1],
@@ -72,6 +86,7 @@ def get_level_info(total_xp):
     return {
         "level": current[0],
         "level_title": current[2],
+        "level_icon": current[3],
         "current_level_xp": current[1],
         "next_level_xp": next_level[1],
         "xp_into_level": xp_into_level,
@@ -210,6 +225,176 @@ def ensure_display_name(visitor_id):
     raise RuntimeError("Could not generate a unique reader name.")
 
 # ========================================
+# DAILY GOALS, STREAKS AND CALENDAR
+# ========================================
+
+def parse_read_timestamp(value):
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+
+    return parsed.astimezone(timezone.utc)
+
+def get_daily_read_counts(conn, visitor_id):
+    """Count unique Read More opens per IST calendar day."""
+    rows = conn.execute(
+        """
+        SELECT first_clicked_at
+        FROM visitor_articles
+        WHERE visitor_id = ?
+        """,
+        (visitor_id,),
+    ).fetchall()
+
+    counts = {}
+    for row in rows:
+        day_key = parse_read_timestamp(row["first_clicked_at"]).astimezone(IST).date().isoformat()
+        counts[day_key] = counts.get(day_key, 0) + 1
+    return counts
+
+
+def get_daily_goal_state(conn, visitor_id, article_count, day_key):
+    """Return sequential progress plus claim/claimed state for today's rewards."""
+    count = max(0, int(article_count))
+
+    if count < 3:
+        active_index, progress, target = 0, count, 3
+    elif count < 8:
+        active_index, progress, target = 1, count - 3, 5
+    elif count < 18:
+        active_index, progress, target = 2, count - 8, 10
+    else:
+        active_index, progress, target = None, 0, 10
+
+    claimed_rows = conn.execute(
+        """
+        SELECT reference_id
+        FROM xp_transactions
+        WHERE visitor_id = ?
+          AND reason = 'daily_goal'
+          AND reference_id LIKE ?
+        """,
+        (visitor_id, f"{day_key}:%"),
+    ).fetchall()
+    claimed_refs = {row["reference_id"] for row in claimed_rows}
+
+    goals = []
+    for goal, threshold in zip(DAILY_GOALS, DAILY_GOAL_THRESHOLDS):
+        claimed = f"{day_key}:{goal['key']}" in claimed_refs
+        completed = count >= threshold
+        goals.append({
+            **goal,
+            "completed": completed,
+            "claimed": claimed,
+            "claimable": completed and not claimed,
+            # Backwards-compatible meaning: bonus XP has actually been credited.
+            "earned": claimed,
+        })
+
+    active_goal = None
+    if active_index is not None:
+        active_goal = {
+            **DAILY_GOALS[active_index],
+            "progress": progress,
+            "remaining": max(0, target - progress),
+        }
+
+    claimed_xp = sum(goal["reward"] for goal in goals if goal["claimed"])
+    claimable_xp = sum(goal["reward"] for goal in goals if goal["claimable"])
+
+    return {
+        "articles_read_today": count,
+        "daily_bonus_xp_earned": claimed_xp,
+        "daily_bonus_xp_claimable": claimable_xp,
+        "goals": goals,
+        "active_goal": active_goal,
+        "all_goals_completed": count >= 18,
+    }
+
+
+def calculate_reading_streaks(day_counts, today):
+    """A streak day requires completing the first daily goal (3 unique reads)."""
+    qualifying_days = {
+        date.fromisoformat(day_key)
+        for day_key, count in day_counts.items()
+        if count >= 3
+    }
+
+    # Today's unfinished goal does not break a streak until the day ends.
+    anchor = today if today in qualifying_days else today - timedelta(days=1)
+    current = 0
+    cursor = anchor
+    while cursor in qualifying_days:
+        current += 1
+        cursor -= timedelta(days=1)
+
+    longest = 0
+    run = 0
+    previous = None
+    for completed_day in sorted(qualifying_days):
+        run = run + 1 if previous and completed_day == previous + timedelta(days=1) else 1
+        longest = max(longest, run)
+        previous = completed_day
+
+    return {"current_streak": current, "longest_streak": longest}
+
+
+def build_daily_stats(conn, visitor_id, requested_month=None):
+    """Build daily progress, streaks and one month's calendar data in IST."""
+    now = datetime.now(IST)
+    today = now.date()
+
+    month_start = today.replace(day=1)
+    if requested_month:
+        try:
+            year_text, month_text = requested_month.split("-", 1)
+            requested = date(int(year_text), int(month_text), 1)
+            # Do not expose future months as reading history.
+            if requested <= month_start:
+                month_start = requested
+        except (TypeError, ValueError):
+            pass
+
+    next_month = (
+        date(month_start.year + 1, 1, 1)
+        if month_start.month == 12
+        else date(month_start.year, month_start.month + 1, 1)
+    )
+    month_end = next_month - timedelta(days=1)
+
+    day_counts = get_daily_read_counts(conn, visitor_id)
+    today_count = day_counts.get(today.isoformat(), 0)
+
+    calendar_days = []
+    calendar_day = month_start
+    while calendar_day <= month_end:
+        count = day_counts.get(calendar_day.isoformat(), 0)
+        calendar_days.append({
+            "date": calendar_day.isoformat(),
+            "articles_read": count,
+            "goal_completed": count >= 3,
+            "all_goals_completed": count >= 18,
+            "is_today": calendar_day == today,
+        })
+        calendar_day += timedelta(days=1)
+
+    return {
+        "timezone": "Asia/Kolkata",
+        "today": today.isoformat(),
+        **get_daily_goal_state(conn, visitor_id, today_count, today.isoformat()),
+        **calculate_reading_streaks(day_counts, today),
+        "calendar": {
+            "month": month_start.strftime("%Y-%m"),
+            "days": calendar_days,
+        },
+    }
+
+
+# ========================================
 # DATABASE
 # ========================================
 
@@ -257,6 +442,9 @@ def initialise_tracking_database():
                 FOREIGN KEY (article_id)
                     REFERENCES articles(id)
             );
+
+            CREATE INDEX IF NOT EXISTS idx_visitor_articles_visitor_date
+                ON visitor_articles(visitor_id, first_clicked_at);
 
             CREATE INDEX IF NOT EXISTS idx_clicks_article
                 ON article_clicks(article_id);
@@ -700,6 +888,74 @@ def my_stats():
         "articles_read": articles_read,
         "xp": total_xp,
         **level_info,
+    }
+
+
+@app.route("/api/me/daily")
+def my_daily_stats():
+    requested_month = request.args.get("month")
+    with get_db() as conn:
+        payload = build_daily_stats(
+            conn,
+            g.visitor_id,
+            requested_month=requested_month,
+        )
+    return payload
+
+
+@app.route("/api/me/daily/claim/<goal_key>", methods=["POST"])
+def claim_daily_goal(goal_key):
+    """Credit one completed daily reward exactly once for the current IST day."""
+    goal = next((item for item in DAILY_GOALS if item["key"] == goal_key), None)
+    if goal is None:
+        return {"error": "Unknown daily goal."}, 404
+
+    now = datetime.now(IST)
+    day_key = now.date().isoformat()
+    reference_id = f"{day_key}:{goal_key}"
+    threshold = DAILY_GOAL_THRESHOLDS[
+        next(index for index, item in enumerate(DAILY_GOALS) if item["key"] == goal_key)
+    ]
+
+    with get_db() as conn:
+        day_counts = get_daily_read_counts(conn, g.visitor_id)
+        articles_read_today = day_counts.get(day_key, 0)
+
+        if articles_read_today < threshold:
+            return {
+                "error": "This goal has not been completed yet.",
+                "articles_read_today": articles_read_today,
+                "required_articles": threshold,
+            }, 400
+
+        # The unique ledger constraint makes simultaneous/repeated claims safe.
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO xp_transactions
+                (visitor_id, amount, reason, reference_id, created_at)
+            VALUES (?, ?, 'daily_goal', ?, ?)
+            """,
+            (g.visitor_id, goal["reward"], reference_id, now.astimezone(timezone.utc).isoformat()),
+        )
+
+        payload = build_daily_stats(conn, g.visitor_id)
+
+        total_xp = conn.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM xp_transactions
+            WHERE visitor_id = ?
+            """,
+            (g.visitor_id,),
+        ).fetchone()[0]
+
+    return {
+        "success": True,
+        "already_claimed": cursor.rowcount == 0,
+        "claimed_goal": goal_key,
+        "xp_awarded": goal["reward"] if cursor.rowcount == 1 else 0,
+        "total_xp": total_xp,
+        "daily": payload,
     }
 
 

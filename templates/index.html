@@ -16,25 +16,46 @@
 </head>
 
 <script>
-async function updateReadingCounter() {
+async function updateHomeStats() {
     try {
-        const response = await fetch("/api/me/stats");
-        if (!response.ok) return;
+        const [statsResponse, dailyResponse] = await Promise.all([
+            fetch("/api/me/stats"),
+            fetch("/api/me/daily")
+        ]);
 
-        const data = await response.json();
+        if (statsResponse.ok) {
+            const stats = await statsResponse.json();
+            const total = document.getElementById("total-articles-read");
+            if (total) total.textContent = stats.articles_read;
+        }
 
-        const counter = document.querySelector(".counter-number");
-        if (counter) {
-            counter.textContent = data.articles_read;
+        if (dailyResponse.ok) {
+            const daily = await dailyResponse.json();
+            const today = document.getElementById("articles-read-today");
+            const streak = document.getElementById("home-streak-count");
+            if (today) today.textContent = daily.articles_read_today;
+            if (streak) {
+                const count = daily.current_streak || 0;
+                streak.textContent = count;
+                const label = document.getElementById("home-streak-label");
+                if (label) label.textContent = count === 0 ? "READ 3 ARTICLES TO START" : count === 1 ? "DAY STREAK" : "DAY STREAK";
+            }
+            updateProfileNotice(daily);
         }
     } catch (error) {
-        console.error("Could not update reading counter:", error);
+        console.error("Could not update home reading stats:", error);
     }
 }
 
-// Update when the visitor returns to the page.
-window.addEventListener("focus", updateReadingCounter);
-window.addEventListener("pageshow", updateReadingCounter);
+function updateProfileNotice(daily) {
+    const notice = document.getElementById("profile-notice");
+    if (!notice) return;
+    const hasClaimable = (daily.goals || []).some(goal => goal.claimable === true);
+    notice.hidden = !hasClaimable;
+}
+
+window.addEventListener("focus", updateHomeStats);
+window.addEventListener("pageshow", updateHomeStats);
 </script>
 
 <body>
@@ -60,6 +81,7 @@ window.addEventListener("pageshow", updateReadingCounter);
             <circle cx="12" cy="8" r="4"></circle>
             <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
         </svg>
+        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
     </a>
 
     <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
@@ -74,6 +96,8 @@ window.addEventListener("pageshow", updateReadingCounter);
     </a>
 </nav>
 
+{% include "partials/streak_badge.html" %}
+
 <main>
 
     <section class="intro">
@@ -85,9 +109,15 @@ window.addEventListener("pageshow", updateReadingCounter);
             </p>
         </div>
 
-        <div class="counter">
-            <span class="counter-number">{{ articles_read }}</span>
-            <span class="counter-label">ARTICLES YOU'VE OPENED</span>
+        <div class="counter-pair">
+            <div class="counter">
+                <span class="counter-number" id="total-articles-read">{{ articles_read }}</span>
+                <span class="counter-label">ARTICLES YOU'VE OPENED</span>
+            </div>
+            <div class="counter counter-today">
+                <span class="counter-number" id="articles-read-today">0</span>
+                <span class="counter-label">READ TODAY</span>
+            </div>
         </div>
     </section>
 
@@ -95,16 +125,17 @@ window.addEventListener("pageshow", updateReadingCounter);
 
         {% for article in articles %}
 
-        <article class="article-card card-{{ (loop.index0 % 4) + 1 }}">
+        <article class="article-card card-{{ (loop.index0 % 4) + 1 }}" data-article-id="{{ article.id }}">
 
             <div class="article-topline">
                 <span class="article-number">
                     STORY NO. {{ "%02d"|format(loop.index) }}
                 </span>
 
-                <span class="article-date">
-                    {{ article.date }}
-                </span>
+                <div class="article-topline-right">
+                    <span class="article-date">{{ article.date }}</span>
+                    <span class="read-status" hidden>✓ READ</span>
+                </div>
             </div>
 
             <div class="article-content">
@@ -165,5 +196,41 @@ window.addEventListener("pageshow", updateReadingCounter);
 
 </main>
 
+
+<script>
+async function updateReadMarkers() {
+    try {
+        const response = await fetch("/api/me/read-articles");
+        if (!response.ok) return;
+        const data = await response.json();
+        const readIds = new Set((data.article_ids || []).map(Number));
+        document.querySelectorAll(".article-card[data-article-id]").forEach((card) => {
+            const marker = card.querySelector(".read-status");
+            if (marker && readIds.has(Number(card.dataset.articleId))) {
+                marker.hidden = false;
+                card.classList.add("article-is-read");
+            }
+        });
+    } catch (error) {
+        console.error("Could not update read markers:", error);
+    }
+}
+
+document.querySelectorAll(".read-button").forEach((button) => {
+    button.addEventListener("click", () => {
+        const card = button.closest(".article-card");
+        const marker = card && card.querySelector(".read-status");
+        if (marker) {
+            marker.hidden = false;
+            card.classList.add("article-is-read");
+        }
+    });
+});
+
+window.addEventListener("focus", updateReadMarkers);
+window.addEventListener("pageshow", updateReadMarkers);
+updateReadMarkers();
+updateHomeStats();
+</script>
 </body>
 </html>

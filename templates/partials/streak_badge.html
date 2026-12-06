@@ -1,0 +1,33 @@
+<div class="home-streak" id="home-streak" aria-live="polite" title="Read 3 unique articles in a day to keep your streak going">
+    <span class="home-streak-flame" aria-hidden="true">
+        <svg viewBox="0 0 40 44" focusable="false" xmlns="http://www.w3.org/2000/svg">
+            <path class="flame-outer" d="M22.4 2.5C24 11 18.7 13.1 17 19.1c-1.1-2.7-1.1-5.2-.3-8.1C10.4 16.1 5.7 22.4 6.1 29.2c.4 7.2 6.1 12.2 14 12.2 8.1 0 13.9-5.5 13.9-13.1 0-8.8-6.4-17.8-11.6-25.8Z"/>
+            <path class="flame-inner" d="M21.5 20.1c.5 4-3.5 5.6-3.7 9.3-.1 2.7 1.6 4.7 4.1 4.7 2.7 0 4.5-2 4.5-4.8 0-3.4-2.4-6.8-4.9-9.2Z"/>
+            <path class="flame-glint" d="m4 13 1.4 3.1L8.5 17.5l-3.1 1.4L4 22l-1.4-3.1L-.5 17.5l3.1-1.4L4 13Z" transform="translate(5 -3)"/>
+            <path class="flame-glint" d="m34 5 1 2.2 2.2 1-2.2 1L34 11.5l-1-2.3-2.2-1 2.2-1L34 5Z"/>
+        </svg>
+    </span>
+    <span class="home-streak-copy">
+        <span class="home-streak-kicker">YOUR READING STREAK</span>
+        <span class="home-streak-main"><strong id="home-streak-count">0</strong><span id="home-streak-label">READ 3 ARTICLES TO START</span></span>
+    </span>
+    <span class="home-streak-spark" aria-hidden="true">✦</span>
+</div>
+<script>
+(async function updateSharedStreakBadge() {
+    try {
+        const response = await fetch("/api/me/daily");
+        if (!response.ok) return;
+        const daily = await response.json();
+        const count = daily.current_streak || 0;
+        const streakCount = document.getElementById("home-streak-count");
+        const streakLabel = document.getElementById("home-streak-label");
+        if (streakCount) streakCount.textContent = count;
+        if (streakLabel) streakLabel.textContent = count === 0 ? "READ 3 ARTICLES TO START" : "DAY STREAK";
+        const notice = document.getElementById("profile-notice");
+        if (notice) notice.hidden = !(daily.goals || []).some(goal => goal.claimable === true);
+    } catch (error) {
+        console.error("Could not update shared streak badge:", error);
+    }
+})();
+</script>

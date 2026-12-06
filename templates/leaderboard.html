@@ -34,6 +34,7 @@
             <circle cx="12" cy="8" r="4"></circle>
             <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
         </svg>
+        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
     </a>
 
     <a href="/leaderboard" class="nav-button active" aria-label="Leaderboard" title="Leaderboard">
@@ -47,6 +48,8 @@
         </svg>
     </a>
 </nav>
+
+{% include "partials/streak_badge.html" %}
 
 <main>
     <section class="page-heading">

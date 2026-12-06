@@ -490,6 +490,7 @@ footer p {
 }
 
 .nav-button {
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -1198,4 +1199,219 @@ footer p {
     .leaderboard-placeholder {
         padding: 25px 20px;
     }
+}
+
+/* ========================================
+   DAILY GOALS, STREAKS & READING CALENDAR
+======================================== */
+.daily-dashboard, .reading-calendar {
+    padding: 28px; margin: 32px 0; background: var(--blue);
+    border: var(--border); box-shadow: var(--shadow);
+}
+.daily-dashboard-heading, .calendar-heading {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 18px; margin-bottom: 22px;
+}
+.daily-dashboard h2, .reading-calendar h2 {
+    margin: 0; font-family: "Lilita One", sans-serif;
+    font-size: clamp(25px, 3.5vw, 32px);
+}
+.daily-subtitle { margin: 7px 0 0; font-size: 14px; line-height: 1.5; }
+.daily-total {
+    display: flex; flex-shrink: 0; flex-direction: column; align-items: center;
+    padding: 10px 16px; background: var(--orange); border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink); transform: rotate(2deg);
+}
+.daily-total strong { font-family: "Lilita One", sans-serif; font-size: 29px; line-height: 1; }
+.daily-total span, .streak-label { margin-top: 5px; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
+.daily-goals { display: grid; gap: 13px; }
+.daily-goal-card { padding: 16px; background: #fff; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.daily-goal-card.is-active { background: var(--yellow); }
+.daily-goal-card.is-complete { background: var(--mint); }
+.daily-goal-top, .daily-goal-detail { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.daily-goal-top h3 { margin: 0; font-family: "Lilita One", sans-serif; font-size: 20px; }
+.daily-goal-reward { flex-shrink: 0; font-size: 12px; font-weight: 700; }
+.daily-goal-detail { margin: 8px 0; font-size: 12px; }
+.daily-goal-track { height: 13px; overflow: hidden; background: #eee; border: 2px solid var(--ink); }
+.daily-goal-fill { height: 100%; background: var(--orange); border-right: 2px solid var(--ink); transition: width .3s ease; }
+.is-complete .daily-goal-fill { background: #7ebd83; }
+.daily-loading { margin: 0; font-size: 14px; }
+.streak-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+.streak-card { display: flex; align-items: center; gap: 13px; min-width: 0; padding: 15px; background: var(--pink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.streak-best { background: var(--yellow); }
+.streak-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 42px; height: 42px; background: var(--orange); border: 2px solid var(--ink); }
+.streak-icon svg { width: 25px; height: 25px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.streak-card strong { display: block; margin-top: 3px; font-family: "Lilita One", sans-serif; font-size: 22px; }
+.calendar-heading { flex-wrap: wrap; }
+.calendar-controls { display: flex; align-items: center; gap: 10px; }
+.calendar-controls strong { min-width: 125px; text-align: center; font-size: 14px; }
+.calendar-arrow { width: 34px; height: 34px; background: var(--orange); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.calendar-arrow:disabled { opacity: .35; cursor: not-allowed; }
+.calendar-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 15px; font-size: 11px; font-weight: 600; }
+.calendar-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot { width: 11px; height: 11px; display: inline-block; border: 1px solid var(--ink); }
+.legend-read { background: #c9e2fa; } .legend-goal { background: #cce8ce; } .legend-perfect { background: var(--orange); }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+.calendar-weekdays { margin-bottom: 7px; }
+.calendar-weekdays span { text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .5px; }
+.calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; aspect-ratio: 1; background: #fff; border: 1.5px solid var(--ink); font-variant-numeric: tabular-nums; }
+.calendar-day-number { font-size: 13px; font-weight: 700; }
+.calendar-day small { min-height: 11px; font-size: 9px; font-weight: 700; }
+.calendar-no-reads { background: rgba(255,255,255,.55); border-color: rgba(23,23,23,.2); }
+.calendar-read { background: #c9e2fa; } .calendar-goal { background: #cce8ce; } .calendar-perfect { background: var(--orange); }
+.calendar-today { outline: 3px solid var(--ink); outline-offset: 2px; }
+.calendar-empty { visibility: hidden; }
+.calendar-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; }
+.article-topline-right { display: flex; align-items: center; gap: 9px; }
+.read-status { padding: 5px 8px; background: var(--mint); border: 1.5px solid var(--ink); font-size: 9px; font-weight: 700; letter-spacing: .7px; }
+.read-status[hidden] { display: none; }
+.article-is-read .read-button { background: var(--mint); }
+
+@media (max-width: 600px) {
+    .daily-dashboard, .reading-calendar { padding: 20px 16px; }
+    .daily-dashboard-heading { align-items: flex-start; }
+    .daily-total { padding: 8px 10px; }
+    .daily-total strong { font-size: 24px; }
+    .daily-goal-top h3 { font-size: 18px; }
+    .streak-grid { grid-template-columns: 1fr; }
+    .calendar-grid { gap: 4px; }
+    .calendar-day-number { font-size: 11px; }
+    .calendar-day small { font-size: 8px; }
+}
+
+
+/* ========================================
+   DAILY REWARD CLAIMS + HOME INDICATORS
+======================================== */
+.nav-button { position: relative; }
+.nav-notice {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: #ffcf45;
+    color: var(--ink);
+    font-family: "Lilita One", sans-serif;
+    font-size: 17px;
+    line-height: 1;
+    box-shadow: 2px 2px 0 var(--ink);
+    z-index: 2;
+}
+.nav-notice[hidden] { display: none; }
+
+.counter-pair {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.counter-today { background: var(--yellow); transform: rotate(-2deg); }
+.home-streak {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    margin: 17px auto 0;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .25px;
+}
+.home-streak-flame { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.home-streak-flame svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.claim-reward-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    margin-top: 12px;
+    padding: 9px 15px;
+    border: 2px solid var(--ink);
+    border-radius: 4px;
+    background: var(--orange);
+    color: var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    font: 700 12px "Fredoka", sans-serif;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+.claim-reward-button:hover:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+}
+.claim-reward-button:disabled { opacity: .65; cursor: wait; }
+.daily-claimed-label {
+    margin: 12px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #276b3b;
+}
+.daily-awaiting-claim { color: var(--ink); }
+
+@media (max-width: 650px) {
+    .counter-pair { width: 100%; justify-content: space-between; gap: 10px; }
+    .counter-pair .counter { min-width: 0; flex: 1; padding: 11px 12px; }
+    .counter-pair .counter-number { font-size: 28px; }
+    .counter-pair .counter-label { font-size: 9px; text-align: center; }
+    .home-streak { margin-top: 14px; }
+}
+
+
+/* ========================================
+   HOME STREAK — GAMIFIED BADGE
+======================================== */
+.home-streak {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: fit-content;
+    min-width: 250px;
+    margin: 19px auto 0;
+    padding: 9px 20px 9px 11px;
+    border: 2.5px solid var(--ink);
+    border-radius: 16px;
+    background: #fff8e9;
+    color: var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    transform: rotate(-1deg);
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+.home-streak:hover {
+    transform: translateY(-2px) rotate(0deg);
+    box-shadow: 6px 6px 0 var(--ink);
+}
+.home-streak-flame {
+    display: grid;
+    place-items: center;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border: 2px solid var(--ink);
+    border-radius: 13px;
+    background: var(--yellow);
+    box-shadow: 2px 2px 0 var(--ink);
+}
+.home-streak-flame svg { width: 30px; height: 34px; overflow: visible; }
+.home-streak-flame .flame-outer { fill: #f28b45; stroke: var(--ink); stroke-width: 1.7; stroke-linejoin: round; }
+.home-streak-flame .flame-inner { fill: #ffe28a; stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
+.home-streak-flame .flame-glint { fill: var(--orange); stroke: var(--ink); stroke-width: .7; }
+.home-streak-copy { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.home-streak-kicker { font-size: 9px; font-weight: 700; letter-spacing: 1.25px; line-height: 1.2; }
+.home-streak-main { display: flex; align-items: baseline; gap: 6px; }
+.home-streak-main strong { font-family: "Lilita One", sans-serif; font-size: 27px; line-height: 1; }
+.home-streak-main span { font-size: 10px; font-weight: 700; letter-spacing: .55px; }
+.home-streak-spark { align-self: flex-start; margin: 0 -8px 0 2px; color: var(--orange); font-size: 18px; line-height: 1; -webkit-text-stroke: .5px var(--ink); }
+@media (max-width: 600px) {
+    .home-streak { margin-top: 16px; min-width: 0; padding: 8px 16px 8px 9px; }
+    .home-streak-flame { flex-basis: 43px; width: 43px; height: 43px; }
+    .home-streak-main strong { font-size: 25px; }
 }
