@@ -5,24 +5,24 @@
     "category": "world"
   },
   {
-    "name": "BBC News - Technology",
-    "feed_url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
-    "category": "technology"
-  },
-  {
-    "name": "The Guardian - World",
-    "feed_url": "https://www.theguardian.com/world/rss",
+    "name": "Reuters - World (via Google News)",
+    "feed_url": "https://news.google.com/rss/search?q=when:24h+site:reuters.com/world&ceid=US:en&hl=en-US&gl=US",
     "category": "world"
   },
   {
-    "name": "The Guardian - Science",
-    "feed_url": "https://www.theguardian.com/science/rss",
-    "category": "science"
+    "name": "Associated Press (via Google News)",
+    "feed_url": "https://news.google.com/rss/search?q=when:24h+site:apnews.com&hl=en-US&gl=US&ceid=US:en",
+    "category": "world"
   },
   {
-    "name": "The Indian Express - India",
-    "feed_url": "https://indianexpress.com/section/india/feed/",
-    "category": "india"
+    "name": "Deutsche Welle - All News",
+    "feed_url": "https://rss.dw.com/xml/rss-en-all",
+    "category": "world"
+  },
+  {
+    "name": "NPR - News",
+    "feed_url": "https://feeds.npr.org/1001/rss.xml",
+    "category": "world"
   },
   {
     "name": "Al Jazeera English",
@@ -30,42 +30,47 @@
     "category": "world"
   },
   {
-    "name": "Deutsche Welle",
-    "feed_url": "https://rss.dw.com/xml/rss-en-all",
+    "name": "The Guardian - World",
+    "feed_url": "https://www.theguardian.com/world/rss",
     "category": "world"
   },
   {
-    "name": "NPR News",
-    "feed_url": "https://feeds.npr.org/1001/rss.xml",
-    "category": "world"
-  },
-  {
-    "name": "The Hindu",
-    "feed_url": "https://www.thehindu.com/feeder/default.rss",
+    "name": "BBC News - India",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml",
     "category": "india"
   },
   {
-    "name": "Ars Technica",
-    "feed_url": "https://feeds.arstechnica.com/arstechnica/index",
+    "name": "Hindustan Times - Latest News",
+    "feed_url": "https://www.hindustantimes.com/feeds/rss/latest/rssfeed.xml",
+    "category": "india"
+  },
+  {
+    "name": "Scroll.in - Latest",
+    "feed_url": "https://feeds.feedburner.com/ScrollinArticles.rss",
+    "category": "india"
+  },
+  {
+    "name": "India Today - Latest",
+    "feed_url": "https://www.indiatoday.in/rss/home",
+    "category": "india"
+  },
+  {
+    "name": "BBC News - Technology",
+    "feed_url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
     "category": "technology"
   },
   {
-    "name": "The Verge",
+    "name": "The Verge - Technology",
     "feed_url": "https://www.theverge.com/rss/index.xml",
     "category": "technology"
   },
   {
-    "name": "TechCrunch",
-    "feed_url": "https://techcrunch.com/feed/",
+    "name": "IEEE Spectrum",
+    "feed_url": "https://spectrum.ieee.org/feeds/feed.rss",
     "category": "technology"
   },
   {
-    "name": "MIT Technology Review",
-    "feed_url": "https://www.technologyreview.com/feed/",
-    "category": "technology"
-  },
-  {
-    "name": "NASA",
+    "name": "NASA - News Releases",
     "feed_url": "https://www.nasa.gov/news-release/feed/",
     "category": "science"
   },
@@ -80,8 +85,8 @@
     "category": "science"
   },
   {
-    "name": "Nature",
-    "feed_url": "https://www.nature.com/nature.rss",
+    "name": "Phys.org - Science",
+    "feed_url": "https://phys.org/rss-feed/",
     "category": "science"
   }
 ]
