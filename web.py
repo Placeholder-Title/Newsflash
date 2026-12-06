@@ -321,6 +321,18 @@ ON xp_transactions(visitor_id);
             WHERE display_name IS NOT NULL
         """)
 
+        # The worker owns article creation; add display fields when its table exists.
+        article_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='articles'"
+        ).fetchone()
+        if article_table:
+            article_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(articles)")
+            }
+            for column in ("ai_summary", "ai_why_important"):
+                if column not in article_columns:
+                    conn.execute(f"ALTER TABLE articles ADD COLUMN {column} TEXT")
+
 # Ensure tracking tables exist when Gunicorn starts the app.
 initialise_tracking_database()
 
@@ -413,6 +425,8 @@ def get_articles():
                 a.title,
                 a.url,
                 a.summary,
+                a.ai_summary,
+                a.ai_why_important,
                 a.author,
                 a.published_at,
                 a.first_seen_at,
@@ -468,6 +482,7 @@ def index():
         articles=articles,
         total=total,
         articles_read=articles_read,
+        edition_date=edition_date,
     )
 
 # ========================================

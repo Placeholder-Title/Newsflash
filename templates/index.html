@@ -118,8 +118,15 @@ window.addEventListener("pageshow", updateReadingCounter);
                 </h2>
 
                 <p class="summary">
-                    {{ article.summary or "There's more to this story. Head over to the original publication to find out." }}
+                    {{ article.ai_summary or article.summary or "There's more to this story. Head over to the original publication to find out." }}
                 </p>
+
+                {% if article.ai_why_important %}
+                <section class="why-important" aria-label="Why this is important">
+                    <h3>WHY THIS IS IMPORTANT</h3>
+                    <p style="white-space: pre-line;">{{ article.ai_why_important }}</p>
+                </section>
+                {% endif %}
 
                 {% if article.author %}
                 <p class="author">BY {{ article.author }}</p>

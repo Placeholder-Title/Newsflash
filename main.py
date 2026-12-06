@@ -138,6 +138,8 @@ def initialise_database(conn: sqlite3.Connection) -> None:
         "ai_score": "REAL",
         "ai_category": "TEXT",
         "ai_reason": "TEXT",
+        "ai_summary": "TEXT",
+        "ai_why_important": "TEXT",
         "ai_scored_at": "TEXT",
     }
     for name, sql_type in additions.items():
@@ -324,12 +326,20 @@ Return ONLY a JSON object with this shape:
       "novelty": 1,
       "significance": 1,
       "category": "world",
-      "reason": "A concise editorial explanation, max 18 words."
+      "reason": "A concise internal editorial explanation, max 18 words.",
+      "summary": "A neutral, factual reader-facing summary in 2 short sentences, max 45 words total.",
+      "why_important": "Exactly two concise lines explaining why this story matters. Separate the lines with a newline."
     }}
   ]
 }}
 All three scores must be integers from 1 (low) to 10 (high).
 Include exactly one result for each supplied id. Do not invent ids.
+The summary and why_important must use only the supplied headline and RSS summary.
+If the RSS summary lacks enough information, be cautious; do not guess details,
+causes, numbers, quotes, locations or outcomes.
+The summary must be 2 short sentences and no more than 45 words.
+why_important must contain exactly two short lines separated by a newline.
+Do not repeat the headline verbatim.
 Articles:
 {json.dumps(payload, ensure_ascii=False)}
 """
@@ -348,12 +358,15 @@ Articles:
                     conn.execute("""
                         UPDATE articles
                         SET ai_interest=?, ai_novelty=?, ai_significance=?,
-                            ai_score=?, ai_category=?, ai_reason=?, ai_scored_at=?
+                            ai_score=?, ai_category=?, ai_reason=?,
+                            ai_summary=?, ai_why_important=?, ai_scored_at=?
                         WHERE id=? AND ai_scored_at IS NULL
                     """, (
                         interest, novelty, significance, score,
                         str(item.get("category") or "general")[:40],
                         str(item.get("reason") or "")[:300],
+                        str(item.get("summary") or "")[:500],
+                        str(item.get("why_important") or "")[:500],
                         iso_utc(), row["id"],
                     ))
                     scored += 1
