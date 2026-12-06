@@ -344,6 +344,16 @@ def call_json(
 
 
 def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE) -> int:
+    # Hard daily AI cutoff: once today's 25-article edition exists, do not
+    # make any more scoring calls until the next edition date (Asia/Kolkata).
+    edition_date = datetime.now(TIMEZONE).date().isoformat()
+    if edition_exists(conn, edition_date):
+        logging.info(
+            "Edition %s is already published; skipping all AI scoring until tomorrow.",
+            edition_date,
+        )
+        return 0
+
     now = iso_utc()
     rows = conn.execute("""
         SELECT a.id, a.title, a.summary, a.published_at,
@@ -636,7 +646,17 @@ def show_edition(conn: sqlite3.Connection, date_string: str | None = None) -> No
 
 def run_cycle(conn: sqlite3.Connection) -> None:
     sources = load_sources()
+    # RSS ingestion continues every cycle, even after the edition is complete.
     fetch_once(conn, sources)
+
+    edition_date = datetime.now(TIMEZONE).date().isoformat()
+    if edition_exists(conn, edition_date):
+        logging.info(
+            "Today's edition (%s) is complete; RSS saved, AI processing skipped.",
+            edition_date,
+        )
+        return
+
     scored = score_unscored_articles(conn)
     logging.info("AI scoring cycle finished; newly scored: %d", scored)
 
@@ -667,8 +687,10 @@ def run_worker(conn: sqlite3.Connection, interval_minutes: int) -> None:
             and seconds_since_attempt >= EDITION_RETRY_SECONDS
         ):
             try:
-                # Catch up on any pending articles before making today's edition.
-                score_unscored_articles(conn)
+                # Catch up on pending articles only while today's edition is absent.
+                # score_unscored_articles also enforces this cutoff internally.
+                if not edition_exists(conn, today):
+                    score_unscored_articles(conn)
                 publish_daily_edition(conn, local_now)
             except Exception:
                 logging.exception(
