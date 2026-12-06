@@ -94,6 +94,16 @@ window.addEventListener("pageshow", updateHomeStats);
             <path d="M9 18h6"></path>
         </svg>
     </a>
+
+    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M7 39V9M7 39H42" />
+            <rect x="13" y="26" width="6" height="13" rx="1" fill="#F5A642" />
+            <rect x="24" y="18" width="6" height="21" rx="1" fill="#F5A642" />
+            <rect x="35" y="10" width="6" height="29" rx="1" fill="#F5A642" />
+            <path d="M13 21 23 13 29 16 39 5M33 5h6v6" />
+        </svg>
+    </a>
 </nav>
 
 <div class="home-streak" id="home-streak" aria-live="polite" title="Read 3 unique articles in a day to keep your streak going">
@@ -113,12 +123,6 @@ window.addEventListener("pageshow", updateHomeStats);
 </div>
 
 <main>
-
-    <section class="global-impact" aria-label="NEWSFLASH global impact">
-        <span class="global-impact-number">{{ "{:,.0f}".format(global_articles_discovered) }}</span>
-        <span class="global-impact-copy">ARTICLES DISCOVERED THROUGH NEWSFLASH</span>
-        <span class="global-impact-note">Unique article opens across our community</span>
-    </section>
 
     <section class="intro">
         <div class="intro-heading">

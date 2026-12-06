@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Newsflash - Your Profile</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .level-icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+        .level-medal svg { fill: none; stroke: currentColor; stroke-width: 3.2;
+            stroke-linecap: round; stroke-linejoin: round; }
+        .level-medal svg use { vector-effect: non-scaling-stroke; }
+    </style>
+</head>
+<body>
+
+<div class="background-dots"></div>
+
+<svg aria-hidden="true" class="level-icon-sprite" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="level-icon-page-turner" viewBox="0 0 64 64">
+        <path d="M8 14c10-4 18-2 24 4v35c-6-6-14-8-24-4V14Z" />
+        <path d="M56 14c-10-4-18-2-24 4v35c6-6 14-8 24-4V14Z" />
+        <path d="M32 18v35M14 23c5-1 9 0 13 3M14 32c5-1 9 0 13 3M50 23c-5-1-9 0-13 3M50 32c-5-1-9 0-13 3" />
+    </symbol>
+    <symbol id="level-icon-curious-cat" viewBox="0 0 64 64">
+        <path d="m13 24 3-15 13 10h6L48 9l3 15c5 7 5 19-1 26-5 6-12 8-18 8s-13-2-18-8c-6-7-6-19-1-26Z" />
+        <circle cx="24" cy="34" r="3"/><circle cx="40" cy="34" r="3"/>
+        <path d="M29 43q3 4 6 0M32 39v3M12 39 4 37M13 45l-8 2M52 39l8-2M51 45l8 2" />
+    </symbol>
+    <symbol id="level-icon-story-scout" viewBox="0 0 64 64">
+        <circle cx="30" cy="31" r="23" />
+        <path d="m30 10 5 17-5 5-5-5 5-17ZM30 54l-5-17 5-5 5 5-5 17ZM9 31l17-5 5 5-5 5-17-5ZM51 31l-17 5-5-5 5-5 17 5Z" />
+        <path d="m47 47 12 12" />
+    </symbol>
+    <symbol id="level-icon-fact-finder" viewBox="0 0 64 64">
+        <circle cx="27" cy="26" r="17" />
+        <path d="m39 39 15 15M19 26l6 6 11-13" />
+        <path d="M47 9h9M51.5 4.5v9" />
+    </symbol>
+    <symbol id="level-icon-headline-hunter" viewBox="0 0 64 64">
+        <path d="M12 8h31l9 9v39H12V8Z" />
+        <path d="M43 8v10h9M19 25h26M19 33h26M19 41h13M19 48h20" />
+        <path d="m42 40 4 4 8-10" />
+    </symbol>
+    <symbol id="level-icon-world-watcher" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="25" />
+        <path d="M7 32h50M32 7c-8 7-12 15-12 25s4 18 12 25M32 7c8 7 12 15 12 25s-4 18-12 25M11 20h42M11 44h42" />
+    </symbol>
+    <symbol id="level-icon-press-maverick" viewBox="0 0 64 64">
+        <path d="m36 5-25 32h17l-3 22 28-36H35l1-18Z" />
+        <path d="m8 12 5 5M52 9l-4 6M55 48l-7-2" />
+    </symbol>
+    <symbol id="level-icon-newsflash-legend" viewBox="0 0 64 64">
+        <path d="m9 23 13 10 10-19 10 19 13-10-5 27H14L9 23Z" />
+        <path d="M14 50h36v7H14zM20 39h24M24 45v-6M40 45v-6" />
+        <path d="m32 3 2 5 5 1-4 4 1 5-4-3-4 3 1-5-4-4 5-1 2-5Z" />
+    </symbol>
+</svg>
+
+
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5"></path>
+            <path d="M5.5 9.5V21h13V9.5"></path>
+            <path d="M9.5 21v-7h5v7"></path>
+        </svg>
+    </a>
+
+    <a href="/profile" class="nav-button active" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
+        </svg>
+        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
+    </a>
+
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"></path>
+            <path d="M8 6H4v2a4 4 0 0 0 4 4"></path>
+            <path d="M16 6h4v2a4 4 0 0 1-4 4"></path>
+            <path d="M12 13v5"></path>
+            <path d="M8 21h8"></path>
+            <path d="M9 18h6"></path>
+        </svg>
+    </a>
+</nav>
+
+{% include "partials/streak_badge.html" %}
+
+<main>
+    <section class="page-heading">
+        <p class="eyebrow">YOUR NEWSFLASH IDENTITY</p>
+        <h1>Your profile!</h1>
+        <p class="subtitle">Your little corner of the news universe.</p>
+    </section>
+
+    <section class="profile-card">
+        <div class="profile-avatar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
+            </svg>
+        </div>
+
+        <h2>{{ display_name }}</h2>
+        <p class="profile-note">
+            Your very own automatically assigned username.
+        </p>
+    </section>
+
+    <section class="xp-card">
+        <div class="xp-card-heading">
+            <p class="eyebrow">YOUR READER RANK</p>
+            <span class="level-number" id="level-number">LEVEL {{ level }}</span>
+        </div>
+
+        <div class="level-display">
+            <div class="level-medal">
+                <svg id="level-emblem" viewBox="0 0 64 64" aria-hidden="true"
+                     role="img" aria-label="{{ level_title }} emblem">
+                    <use id="level-emblem-use" href="#level-icon-{{ level_icon }}"></use>
+                </svg>
+            </div>
+
+            <div class="level-description">
+                <h2 id="level-title">{{ level_title }}</h2>
+                <p>Keep reading. Keep discovering.</p>
+            </div>
+        </div>
+
+        <div class="xp-total">
+            <div class="xp-total-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m12 2 2.8 6.2L21 11l-6.2 2.8L12 20l-2.8-6.2L3 11l6.2-2.8L12 2Z"></path>
+                    <path d="m19 16 1.2 2.8L23 20l-2.8 1.2L19 24l-1.2-2.8L15 20l2.8-1.2L19 16Z"></path>
+                </svg>
+            </div>
+            <div>
+                <span class="xp-total-number" id="xp-total">{{ total_xp }}</span>
+                <span class="xp-total-label">TOTAL XP EARNED</span>
+            </div>
+        </div>
+
+        <div class="xp-progress-section">
+            <div class="xp-progress-labels">
+                <span>LEVEL PROGRESS</span>
+                <span id="xp-progress-text">
+                    {% if max_level %}
+                        MAX LEVEL
+                    {% else %}
+                        {{ xp_into_level }} / {{ next_level_xp - current_level_xp }} XP
+                    {% endif %}
+                </span>
+            </div>
+
+            <div class="xp-progress-track">
+                <div
+                    class="xp-progress-fill"
+                    id="xp-progress-fill"
+                    style="width: {{ progress_percent }}%;"
+                ></div>
+            </div>
+
+            <p class="xp-next-level" id="xp-next-level">
+                {% if max_level %}
+                    You've reached the highest level!
+                {% else %}
+                    <strong>{{ xp_needed }} XP</strong> until Level {{ level + 1 }}
+                {% endif %}
+            </p>
+        </div>
+    </section>
+
+<section class="profile-stat">
+    <div class="profile-stat-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5v-17Z"></path>
+            <path d="M4 17a2.5 2.5 0 0 1 2.5-2.5H20"></path>
+            <path d="M8 6h8M8 10h7"></path>
+        </svg>
+    </div>
+    <span class="profile-stat-number" id="articles-read">{{ articles_read }}</span>
+    <span class="profile-stat-label">UNIQUE ARTICLES YOU'VE OPENED</span>
+</section>
+
+
+    <section class="daily-dashboard" aria-labelledby="daily-heading">
+        <div class="daily-dashboard-heading">
+            <div>
+                <p class="eyebrow">YOUR DAILY CHALLENGE</p>
+                <h2 id="daily-heading">Today's reading goals</h2>
+                <p class="daily-subtitle">Read unique stories to earn bonus XP. Your goals reset at midnight IST.</p>
+            </div>
+            <div class="daily-total" aria-live="polite">
+                <strong id="daily-read-count">0</strong>
+                <span>ARTICLES TODAY</span>
+            </div>
+        </div>
+
+        <div class="daily-goals" id="daily-goals" aria-live="polite">
+            <p class="daily-loading">Loading your goals...</p>
+        </div>
+
+        <div class="streak-grid">
+            <div class="streak-card streak-current">
+                <div class="streak-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-2.8 7-6.6 0-2.8-1.5-4.8-4.1-7.4.1 2.1-.7 3.4-1.8 4.1C13.2 7.2 10.4 3.9 7 2c.6 4.4-2 6.6-2 11.1C5 18.1 7.8 22 12 22Z"/><path d="M12 22c-2.1-1.1-2.7-3.1-1.8-5.1.6-1.2 1.5-2 2.5-2.7.2 2 2.2 2.7 2.2 4.7 0 1.4-1.1 2.7-2.9 3.1Z"/></svg>
+                </div>
+                <div>
+                    <span class="streak-label">CURRENT STREAK</span>
+                    <strong id="current-streak">0 days</strong>
+                </div>
+            </div>
+            <div class="streak-card streak-best">
+                <div class="streak-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>
+                </div>
+                <div>
+                    <span class="streak-label">LONGEST STREAK</span>
+                    <strong id="longest-streak">0 days</strong>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="reading-calendar" aria-labelledby="calendar-heading">
+        <div class="calendar-heading">
+            <div>
+                <p class="eyebrow">YOUR READING HISTORY</p>
+                <h2 id="calendar-heading">The reading calendar</h2>
+            </div>
+            <div class="calendar-controls">
+                <button type="button" id="calendar-prev" class="calendar-arrow" aria-label="Previous month">←</button>
+                <strong id="calendar-month">Loading...</strong>
+                <button type="button" id="calendar-next" class="calendar-arrow" aria-label="Next month">→</button>
+            </div>
+        </div>
+
+        <div class="calendar-legend">
+            <span><i class="legend-dot legend-read"></i> Read articles</span>
+            <span><i class="legend-dot legend-goal"></i> 3+ articles</span>
+            <span><i class="legend-dot legend-perfect"></i> All goals</span>
+        </div>
+        <div class="calendar-grid calendar-weekdays" aria-hidden="true">
+            <span>MON</span><span>TUE</span><span>WED</span><span>THU</span>
+            <span>FRI</span><span>SAT</span><span>SUN</span>
+        </div>
+        <div class="calendar-grid" id="reading-calendar-grid" aria-live="polite">
+            <p class="daily-loading">Loading your calendar...</p>
+        </div>
+        <p class="calendar-note">A day counts towards your streak when you read at least 3 unique articles.</p>
+    </section>
+
+    <footer>
+        <p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p>
+        <p>Stories belong to their respective publishers. Go read them!</p>
+    </footer>
+</main>
+
+<script>
+async function updateProfileStats() {
+    try {
+        const response = await fetch("/api/me/stats");
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        document.getElementById("articles-read").textContent =
+            data.articles_read;
+
+        document.getElementById("xp-total").textContent = data.xp;
+
+        document.getElementById("level-number").textContent =
+            `LEVEL ${data.level}`;
+
+        document.getElementById("level-title").textContent =
+            data.level_title;
+
+        const emblem = document.getElementById("level-emblem-use");
+        emblem.setAttribute("href", `#level-icon-${data.level_icon}`);
+        document.getElementById("level-emblem").setAttribute(
+            "aria-label", `${data.level_title} emblem`
+        );
+
+        document.getElementById("xp-progress-fill").style.width =
+            `${data.progress_percent}%`;
+
+        document.getElementById("xp-progress-text").textContent =
+            data.max_level
+                ? "MAX LEVEL"
+                : `${data.xp_into_level} / ${data.next_level_xp - data.current_level_xp} XP`;
+
+        document.getElementById("xp-next-level").innerHTML =
+            data.max_level
+                ? "You've reached the highest level!"
+                : `<strong>${data.xp_needed} XP</strong> until Level ${data.level + 1}`;
+    } catch (error) {
+        console.error("Could not update profile stats:", error);
+    }
+}
+
+
+
+async function updateDailyDashboard(monthOverride = null) {
+    const goalsContainer = document.getElementById("daily-goals");
+    const calendarGrid = document.getElementById("reading-calendar-grid");
+    const monthLabel = document.getElementById("calendar-month");
+
+    try {
+        const query = monthOverride ? `?month=${encodeURIComponent(monthOverride)}` : "";
+        const response = await fetch(`/api/me/daily${query}`);
+        if (!response.ok) throw new Error(`Daily API returned ${response.status}`);
+        const data = await response.json();
+        const notice = document.getElementById("profile-notice");
+        if (notice) notice.hidden = !(data.goals || []).some(goal => goal.claimable === true);
+
+        document.getElementById("daily-read-count").textContent = data.articles_read_today;
+        document.getElementById("current-streak").textContent =
+            `${data.current_streak} ${data.current_streak === 1 ? "day" : "days"}`;
+        document.getElementById("longest-streak").textContent =
+            `${data.longest_streak} ${data.longest_streak === 1 ? "day" : "days"}`;
+
+        goalsContainer.replaceChildren();
+        const active = data.active_goal;
+        data.goals.forEach((goal) => {
+            const isActive = active && active.key === goal.key;
+            const progress = goal.completed ? goal.target : (isActive ? active.progress : 0);
+            const percent = Math.min(100, Math.round((progress / goal.target) * 100));
+
+            const card = document.createElement("article");
+            card.className = `daily-goal-card${goal.completed ? " is-complete" : ""}${isActive ? " is-active" : ""}`;
+
+            const top = document.createElement("div");
+            top.className = "daily-goal-top";
+
+            const title = document.createElement("h3");
+            title.textContent = goal.label;
+
+            const reward = document.createElement("span");
+            reward.className = "daily-goal-reward";
+            reward.textContent = goal.claimed ? `✓ CLAIMED +${goal.reward} XP` : `+${goal.reward} XP`;
+            top.append(title, reward);
+
+            const detail = document.createElement("div");
+            detail.className = "daily-goal-detail";
+            const description = document.createElement("span");
+            description.textContent = goal.completed
+                ? "Goal completed!"
+                : isActive
+                    ? `${active.remaining} more ${active.remaining === 1 ? "article" : "articles"} to go`
+                    : "Complete the previous goal to unlock";
+            const count = document.createElement("span");
+            count.textContent = `${progress} / ${goal.target}`;
+            detail.append(description, count);
+
+            const track = document.createElement("div");
+            track.className = "daily-goal-track";
+            track.setAttribute("role", "progressbar");
+            track.setAttribute("aria-valuemin", "0");
+            track.setAttribute("aria-valuemax", String(goal.target));
+            track.setAttribute("aria-valuenow", String(progress));
+            track.setAttribute("aria-label", `${goal.label}: ${progress} of ${goal.target}`);
+            const fill = document.createElement("div");
+            fill.className = "daily-goal-fill";
+            fill.style.width = `${percent}%`;
+            track.append(fill);
+
+            card.append(top, detail, track);
+
+            if (goal.claimable) {
+                const claimButton = document.createElement("button");
+                claimButton.type = "button";
+                claimButton.className = "claim-reward-button";
+                claimButton.textContent = `CLAIM +${goal.reward} XP`;
+                claimButton.addEventListener("click", () => claimDailyReward(goal.key, claimButton));
+                card.append(claimButton);
+            } else if (goal.claimed) {
+                const claimed = document.createElement("p");
+                claimed.className = "daily-claimed-label";
+                claimed.textContent = `✓ ${goal.reward} XP added to your total`;
+                card.append(claimed);
+            } else if (goal.completed) {
+                const waiting = document.createElement("p");
+                waiting.className = "daily-claimed-label daily-awaiting-claim";
+                waiting.textContent = "Reward ready to claim";
+                card.append(waiting);
+            }
+
+            goalsContainer.append(card);
+        });
+
+        const calendar = data.calendar;
+        const [year, month] = calendar.month.split("-").map(Number);
+        const monthDate = new Date(year, month - 1, 1);
+        monthLabel.textContent = monthDate.toLocaleDateString("en-IN", {
+            month: "long", year: "numeric"
+        });
+
+        calendarGrid.replaceChildren();
+        const mondayFirstOffset = (monthDate.getDay() + 6) % 7;
+        for (let i = 0; i < mondayFirstOffset; i++) {
+            const blank = document.createElement("span");
+            blank.className = "calendar-day calendar-empty";
+            blank.setAttribute("aria-hidden", "true");
+            calendarGrid.append(blank);
+        }
+
+        calendar.days.forEach((day) => {
+            const cell = document.createElement("div");
+            let level = "calendar-no-reads";
+            if (day.articles_read > 0) level = "calendar-read";
+            if (day.goal_completed) level = "calendar-goal";
+            if (day.all_goals_completed) level = "calendar-perfect";
+            cell.className = `calendar-day ${level}${day.is_today ? " calendar-today" : ""}`;
+
+            const number = document.createElement("span");
+            number.className = "calendar-day-number";
+            number.textContent = String(Number(day.date.slice(-2)));
+            const count = document.createElement("small");
+            count.textContent = day.articles_read ? String(day.articles_read) : "";
+            cell.append(number, count);
+            cell.title = `${day.date}: ${day.articles_read} unique articles${day.all_goals_completed ? ", all goals completed" : day.goal_completed ? ", daily streak goal completed" : ""}`;
+            cell.setAttribute("aria-label", cell.title);
+            calendarGrid.append(cell);
+        });
+
+        const previous = document.getElementById("calendar-prev");
+        const next = document.getElementById("calendar-next");
+        previous.disabled = calendar.month <= "2026-01";
+        const currentMonth = data.today.slice(0, 7);
+        next.disabled = calendar.month >= currentMonth;
+        previous.dataset.month = shiftCalendarMonth(calendar.month, -1);
+        next.dataset.month = shiftCalendarMonth(calendar.month, 1);
+    } catch (error) {
+        console.error("Could not update daily dashboard:", error);
+        goalsContainer.textContent = "Your daily goals could not be loaded. Please refresh the page.";
+        calendarGrid.textContent = "Your reading calendar could not be loaded.";
+    }
+}
+
+async function claimDailyReward(goalKey, button) {
+    button.disabled = true;
+    button.textContent = "CLAIMING...";
+    try {
+        const response = await fetch(`/api/me/daily/claim/${encodeURIComponent(goalKey)}`, {
+            method: "POST"
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(result.error || "Could not claim this reward.");
+        }
+        await Promise.all([updateProfileStats(), updateDailyDashboard()]);
+    } catch (error) {
+        console.error("Could not claim daily reward:", error);
+        button.disabled = false;
+        button.textContent = "TRY AGAIN";
+        alert(error.message || "Could not claim this reward. Please try again.");
+    }
+}
+
+function shiftCalendarMonth(monthString, amount) {
+    const [year, month] = monthString.split("-").map(Number);
+    const shifted = new Date(year, month - 1 + amount, 1);
+    return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}`;
+}
+
+document.getElementById("calendar-prev").addEventListener("click", (event) => {
+    updateDailyDashboard(event.currentTarget.dataset.month);
+});
+document.getElementById("calendar-next").addEventListener("click", (event) => {
+    updateDailyDashboard(event.currentTarget.dataset.month);
+});
+
+// TEMPORARY LEVEL TESTER — remove when finished.
+let testLevel = {{ level }};
+
+const testLevels = [
+    { level: 1, title: "Page Turner", icon: "page-turner", xp: 0, next: 100 },
+    { level: 2, title: "Curious Cat", icon: "curious-cat", xp: 100, next: 300 },
+    { level: 3, title: "Story Scout", icon: "story-scout", xp: 300, next: 600 },
+    { level: 4, title: "Fact Finder", icon: "fact-finder", xp: 600, next: 1000 },
+    { level: 5, title: "Headline Hunter", icon: "headline-hunter", xp: 1000, next: 1600 },
+    { level: 6, title: "World Watcher", icon: "world-watcher", xp: 1600, next: 2400 },
+    { level: 7, title: "Press Maverick", icon: "press-maverick", xp: 2400, next: 3500 },
+    { level: 8, title: "Newsflash Legend", icon: "newsflash-legend", xp: 3500, next: null }
+];
+
+window.addEventListener("focus", () => {
+    updateProfileStats();
+    updateDailyDashboard();
+});
+window.addEventListener("pageshow", () => {
+    updateProfileStats();
+    updateDailyDashboard();
+});
+
+updateDailyDashboard();
+</script>
+
+</body>
+</html>

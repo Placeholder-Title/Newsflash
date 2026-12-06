@@ -1460,3 +1460,73 @@ footer p {
     .global-impact-copy { line-height: 1.25; }
 }
 
+
+/* ========================================
+   IMPACT PAGE
+======================================== */
+.impact-heading { margin-bottom: 28px; }
+.impact-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 30px 20px 25px;
+    margin: 0 auto 24px;
+    background: var(--yellow);
+    border: var(--border);
+    box-shadow: var(--shadow);
+    text-align: center;
+    transform: rotate(-0.5deg);
+}
+.impact-hero-kicker, .impact-hero-label {
+    font-family: "Lilita One", sans-serif;
+    letter-spacing: .8px;
+}
+.impact-hero-kicker { font-size: 13px; }
+.impact-hero-number {
+    font-family: "Lilita One", sans-serif;
+    font-size: clamp(58px, 10vw, 94px);
+    line-height: 1;
+}
+.impact-hero-label { font-size: clamp(16px, 3vw, 23px); }
+.impact-hero-note { margin-top: 5px; font-size: 12px; font-weight: 500; opacity: .75; }
+.impact-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 24px; }
+.impact-stat {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 22px 16px; border: var(--border); box-shadow: var(--shadow); text-align: center;
+}
+.impact-stat-visitors { background: #f6c9a8; transform: rotate(.5deg); }
+.impact-stat-today { background: #dce8c9; transform: rotate(-.5deg); }
+.impact-stat-number { font: 42px/1 "Lilita One", sans-serif; }
+.impact-stat-label { font: 17px "Lilita One", sans-serif; letter-spacing: .5px; }
+.impact-stat-note { font-size: 11px; opacity: .75; }
+.impact-activity { padding: 22px 24px 18px; background: var(--paper, #fffaf0); border: var(--border); box-shadow: var(--shadow); }
+.impact-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.impact-section-heading .eyebrow { margin: 0 0 3px; }
+.impact-section-heading h2 { margin: 0; font: 27px "Lilita One", sans-serif; }
+.impact-chart-tag { padding: 5px 10px; border: 2px solid var(--ink); background: var(--orange); font: 12px "Lilita One", sans-serif; }
+.impact-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; height: 190px; margin-top: 22px; }
+.impact-bar-column { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 6px; }
+.impact-bar-value { font: 13px "Lilita One", sans-serif; }
+.impact-bar-track { display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 54px; flex: 1; border: 2px solid var(--ink); background: #f1e5d3; }
+.impact-bar-fill { width: 100%; min-height: 0; background: var(--orange); border-top: 2px solid var(--ink); }
+.impact-bar-day { font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.impact-disclaimer { max-width: 720px; margin: 18px auto 0; text-align: center; font-size: 11px; line-height: 1.5; opacity: .7; }
+
+/* Four navigation destinations: retain the same button style at every width. */
+.main-nav { gap: 15px; }
+.main-nav .nav-button { flex: 0 0 66px; }
+.main-nav .nav-button svg { overflow: visible; }
+@media (max-width: 600px) {
+    .main-nav { gap: 11px; }
+    .main-nav .nav-button { flex-basis: 56px; width: 56px; height: 56px; }
+    .main-nav .nav-button svg { width: 31px; height: 31px; }
+    .impact-hero { padding: 24px 12px 20px; }
+    .impact-stat-grid { gap: 12px; }
+    .impact-stat { padding: 17px 8px; }
+    .impact-stat-number { font-size: 34px; }
+    .impact-stat-label { font-size: 14px; }
+    .impact-activity { padding: 17px 12px 14px; }
+    .impact-chart { gap: 7px; height: 160px; }
+}
+.main-nav .nav-button svg rect { fill: #F5A642; stroke: currentColor; }

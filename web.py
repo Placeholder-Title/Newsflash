@@ -665,19 +665,58 @@ def index():
             (visitor_id,),
         ).fetchone()[0]
 
-        # Count unique article discoveries across all visitors.
-        # A visitor/article pair is stored only once in visitor_articles.
-        global_articles_discovered = conn.execute(
-            "SELECT COUNT(*) FROM visitor_articles"
-        ).fetchone()[0]
-
     return render_template(
         "index.html",
         articles=articles,
         total=total,
         articles_read=articles_read,
-        global_articles_discovered=global_articles_discovered,
         edition_date=edition_date,
+    )
+
+# ========================================
+# IMPACT PAGE
+# ========================================
+
+@app.route("/impact")
+def impact():
+    """Show aggregate, privacy-conscious project impact statistics."""
+    with get_db() as conn:
+        total_discoveries = conn.execute(
+            "SELECT COUNT(*) FROM visitor_articles"
+        ).fetchone()[0]
+        unique_visitors = conn.execute(
+            "SELECT COUNT(*) FROM visitors"
+        ).fetchone()[0]
+        today_discoveries = conn.execute(
+            "SELECT first_clicked_at FROM visitor_articles"
+        ).fetchall()
+
+    # Group first-time visitor/article discoveries by IST calendar date.
+    today = datetime.now(IST).date()
+    start_day = today - timedelta(days=6)
+    daily_counts = { (start_day + timedelta(days=i)).isoformat(): 0 for i in range(7) }
+    for row in today_discoveries:
+        day_key = parse_read_timestamp(row["first_clicked_at"]).astimezone(IST).date().isoformat()
+        if day_key in daily_counts:
+            daily_counts[day_key] += 1
+
+    daily_activity = [
+        {
+            "date": date.fromisoformat(day_key),
+            "label": date.fromisoformat(day_key).strftime("%a"),
+            "count": count,
+        }
+        for day_key, count in daily_counts.items()
+    ]
+    peak = max((day["count"] for day in daily_activity), default=0)
+
+    return render_template(
+        "impact.html",
+        total_discoveries=total_discoveries,
+        unique_visitors=unique_visitors,
+        today_discoveries=daily_counts[today.isoformat()],
+        daily_activity=daily_activity,
+        peak_daily_discoveries=peak,
     )
 
 # ========================================

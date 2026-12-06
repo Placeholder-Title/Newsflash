@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Newsflash - Our Impact</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="background-dots"></div>
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg>
+    </a>
+    <a href="/profile" class="nav-button" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg>
+        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
+    </a>
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg>
+    </a>
+    <a href="/impact" class="nav-button active" aria-label="Impact" title="Impact">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M7 39V9M7 39H42"/>
+            <rect x="13" y="26" width="6" height="13" rx="1" fill="#F5A642"/>
+            <rect x="24" y="18" width="6" height="21" rx="1" fill="#F5A642"/>
+            <rect x="35" y="10" width="6" height="29" rx="1" fill="#F5A642"/>
+            <path d="M13 21 23 13 29 16 39 5M33 5h6v6"/>
+        </svg>
+    </a>
+</nav>
+{% include "partials/streak_badge.html" %}
+<main>
+    <section class="page-heading impact-heading">
+        <p class="eyebrow">LESS SCROLLING. MORE KNOWING.</p>
+        <h1>Our impact!</h1>
+        <p class="subtitle">Every discovery is a chance to learn something new.</p>
+    </section>
+
+    <section class="impact-hero" aria-label="Total articles discovered through NEWSFLASH">
+        <span class="impact-hero-kicker">TOGETHER, WE'VE DISCOVERED</span>
+        <strong class="impact-hero-number">{{ "{:,.0f}".format(total_discoveries) }}</strong>
+        <span class="impact-hero-label">ARTICLES THROUGH NEWSFLASH</span>
+        <span class="impact-hero-note">Unique article discoveries across all visitors</span>
+    </section>
+
+    <section class="impact-stat-grid" aria-label="NEWSFLASH statistics">
+        <article class="impact-stat impact-stat-visitors">
+            <span class="impact-stat-number">{{ "{:,.0f}".format(unique_visitors) }}</span>
+            <span class="impact-stat-label">UNIQUE VISITORS</span>
+            <span class="impact-stat-note">Anonymous visitor identities</span>
+        </article>
+        <article class="impact-stat impact-stat-today">
+            <span class="impact-stat-number">{{ "{:,.0f}".format(today_discoveries) }}</span>
+            <span class="impact-stat-label">DISCOVERIES TODAY</span>
+            <span class="impact-stat-note">New visitor/article pairs today</span>
+        </article>
+    </section>
+
+    <section class="impact-activity">
+        <div class="impact-section-heading">
+            <div>
+                <p class="eyebrow">THE LAST SEVEN DAYS</p>
+                <h2>Discovery activity</h2>
+            </div>
+            <span class="impact-chart-tag">DAILY</span>
+        </div>
+        <div class="impact-chart" role="img" aria-label="Daily unique article discoveries over the last seven days">
+            {% for day in daily_activity %}
+            <div class="impact-bar-column" title="{{ day.date.strftime('%d %b') }}: {{ day.count }} discoveries">
+                <span class="impact-bar-value">{{ day.count }}</span>
+                <div class="impact-bar-track"><div class="impact-bar-fill" style="height: {{ (day.count / peak_daily_discoveries * 100) if peak_daily_discoveries else 0 }}%"></div></div>
+                <span class="impact-bar-day">{{ day.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <p class="impact-disclaimer">We count a discovery when someone opens an article from NEWSFLASH. This measures article opens, not whether someone finished reading the article.</p>
+</main>
+<footer class="site-footer">LESS SCROLLING. MORE KNOWING.</footer>
+</body>
+</html>

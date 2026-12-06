@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Newsflash - Todays picks</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<script>
+async function updateHomeStats() {
+    try {
+        const [statsResponse, dailyResponse] = await Promise.all([
+            fetch("/api/me/stats"),
+            fetch("/api/me/daily")
+        ]);
+
+        if (statsResponse.ok) {
+            const stats = await statsResponse.json();
+            const total = document.getElementById("total-articles-read");
+            if (total) total.textContent = stats.articles_read;
+        }
+
+        if (dailyResponse.ok) {
+            const daily = await dailyResponse.json();
+            const today = document.getElementById("articles-read-today");
+            const streak = document.getElementById("home-streak-count");
+            if (today) today.textContent = daily.articles_read_today;
+            if (streak) {
+                const count = daily.current_streak || 0;
+                streak.textContent = count;
+                const label = document.getElementById("home-streak-label");
+                if (label) label.textContent = count === 0 ? "READ 3 ARTICLES TO START" : count === 1 ? "DAY STREAK" : "DAY STREAK";
+            }
+            updateProfileNotice(daily);
+        }
+    } catch (error) {
+        console.error("Could not update home reading stats:", error);
+    }
+}
+
+function updateProfileNotice(daily) {
+    const notice = document.getElementById("profile-notice");
+    if (!notice) return;
+    const hasClaimable = (daily.goals || []).some(goal => goal.claimable === true);
+    notice.hidden = !hasClaimable;
+}
+
+window.addEventListener("focus", updateHomeStats);
+window.addEventListener("pageshow", updateHomeStats);
+</script>
+
+<body>
+
+<div class="background-dots"></div>
+
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button active" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5"></path>
+            <path d="M5.5 9.5V21h13V9.5"></path>
+            <path d="M9.5 21v-7h5v7"></path>
+        </svg>
+    </a>
+
+    <a href="/profile" class="nav-button" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
+        </svg>
+        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
+    </a>
+
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"></path>
+            <path d="M8 6H4v2a4 4 0 0 0 4 4"></path>
+            <path d="M16 6h4v2a4 4 0 0 1-4 4"></path>
+            <path d="M12 13v5"></path>
+            <path d="M8 21h8"></path>
+            <path d="M9 18h6"></path>
+        </svg>
+    </a>
+</nav>
+
+<div class="home-streak" id="home-streak" aria-live="polite" title="Read 3 unique articles in a day to keep your streak going">
+    <span class="home-streak-flame" aria-hidden="true">
+        <svg viewBox="0 0 40 44" focusable="false" xmlns="http://www.w3.org/2000/svg">
+            <path class="flame-outer" d="M22.4 2.5C24 11 18.7 13.1 17 19.1c-1.1-2.7-1.1-5.2-.3-8.1C10.4 16.1 5.7 22.4 6.1 29.2c.4 7.2 6.1 12.2 14 12.2 8.1 0 13.9-5.5 13.9-13.1 0-8.8-6.4-17.8-11.6-25.8Z"/>
+            <path class="flame-inner" d="M21.5 20.1c.5 4-3.5 5.6-3.7 9.3-.1 2.7 1.6 4.7 4.1 4.7 2.7 0 4.5-2 4.5-4.8 0-3.4-2.4-6.8-4.9-9.2Z"/>
+            <path class="flame-glint" d="m4 13 1.4 3.1L8.5 17.5l-3.1 1.4L4 22l-1.4-3.1L-.5 17.5l3.1-1.4L4 13Z" transform="translate(5 -3)"/>
+            <path class="flame-glint" d="m34 5 1 2.2 2.2 1-2.2 1L34 11.5l-1-2.3-2.2-1 2.2-1L34 5Z"/>
+        </svg>
+    </span>
+    <span class="home-streak-copy">
+        <span class="home-streak-kicker">YOUR READING STREAK</span>
+        <span class="home-streak-main"><strong id="home-streak-count">0</strong><span id="home-streak-label">READ 3 ARTICLES TO START</span></span>
+    </span>
+    <span class="home-streak-spark" aria-hidden="true">✦</span>
+</div>
+
+<main>
+
+    <section class="global-impact" aria-label="NEWSFLASH global impact">
+        <span class="global-impact-number">{{ "{:,.0f}".format(global_articles_discovered) }}</span>
+        <span class="global-impact-copy">ARTICLES DISCOVERED THROUGH NEWSFLASH</span>
+        <span class="global-impact-note">Unique article opens across our community</span>
+    </section>
+
+    <section class="intro">
+        <div class="intro-heading">
+            <p class="eyebrow">YOUR DAILY DOSE OF WHAT MATTERS</p>
+            <h1>What's happening?</h1>
+            <p class="subtitle">
+                Our handpicked selection of everything interesting
+            </p>
+        </div>
+
+        <div class="counter-pair">
+            <div class="counter">
+                <span class="counter-number" id="total-articles-read">{{ articles_read }}</span>
+                <span class="counter-label">ARTICLES YOU'VE OPENED</span>
+            </div>
+            <div class="counter counter-today">
+                <span class="counter-number" id="articles-read-today">0</span>
+                <span class="counter-label">READ TODAY</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="articles">
+
+        {% for article in articles %}
+
+        <article class="article-card card-{{ (loop.index0 % 4) + 1 }}" data-article-id="{{ article.id }}">
+
+            <div class="article-topline">
+                <span class="article-number">
+                    STORY NO. {{ "%02d"|format(loop.index) }}
+                </span>
+
+                <div class="article-topline-right">
+                    <span class="article-date">{{ article.date }}</span>
+                    <span class="read-status" hidden>✓ READ</span>
+                </div>
+            </div>
+
+            <div class="article-content">
+
+                <div class="meta">
+                    {{ article.sources }}
+                </div>
+
+                <h2>
+                    {{ article.title }}
+                </h2>
+
+                <p class="summary">
+                    {{ article.ai_summary or article.summary or "There's more to this story. Head over to the original publication to find out." }}
+                </p>
+
+                {% if article.ai_why_important %}
+                <section class="why-important" aria-label="Why this is important">
+                    <h3>WHY THIS IS IMPORTANT</h3>
+                    <p style="white-space: pre-line;">{{ article.ai_why_important }}</p>
+                </section>
+                {% endif %}
+
+                {% if article.author %}
+                <p class="author">BY {{ article.author }}</p>
+                {% endif %}
+
+                <div class="article-footer">
+                    <span class="source-label">GO STRAIGHT TO THE SOURCE</span>
+
+                    <a class="read-button"
+                    href="{{ url_for('outbound', article_id=article.id) }}"
+                    target="_blank"
+                    rel="noopener noreferrer">
+                        READ MORE <span>↗</span>
+                    </a>
+                </div>
+
+            </div>
+
+        </article>
+
+        {% else %}
+
+        <div class="empty-state">
+            <h2>Well, this is awkward.</h2>
+            <p>No stories found. Try running the news collector first!</p>
+        </div>
+
+        {% endfor %}
+
+    </section>
+
+    <footer>
+        <p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p>
+        <p>Stories belong to their respective publishers. Go read them!</p>
+    </footer>
+
+</main>
+
+
+<script>
+async function updateReadMarkers() {
+    try {
+        const response = await fetch("/api/me/read-articles");
+        if (!response.ok) return;
+        const data = await response.json();
+        const readIds = new Set((data.article_ids || []).map(Number));
+        document.querySelectorAll(".article-card[data-article-id]").forEach((card) => {
+            const marker = card.querySelector(".read-status");
+            if (marker && readIds.has(Number(card.dataset.articleId))) {
+                marker.hidden = false;
+                card.classList.add("article-is-read");
+            }
+        });
+    } catch (error) {
+        console.error("Could not update read markers:", error);
+    }
+}
+
+document.querySelectorAll(".read-button").forEach((button) => {
+    button.addEventListener("click", () => {
+        const card = button.closest(".article-card");
+        const marker = card && card.querySelector(".read-status");
+        if (marker) {
+            marker.hidden = false;
+            card.classList.add("article-is-read");
+        }
+    });
+});
+
+window.addEventListener("focus", updateReadMarkers);
+window.addEventListener("pageshow", updateReadMarkers);
+updateReadMarkers();
+updateHomeStats();
+</script>
+</body>
+</html>
