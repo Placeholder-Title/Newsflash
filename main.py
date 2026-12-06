@@ -28,9 +28,53 @@ EDITION_TIME = local_time(6, 0)
 FETCH_INTERVAL_MINUTES = int(os.environ.get("RSS_INTERVAL_MINUTES", "30"))
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
 ARTICLES_PER_EDITION = 25
-SCORING_BATCH_SIZE = 25
-MAX_SCORING_PER_CYCLE = 500
+# Small batches keep structured responses comfortably below the output limit.
+SCORING_BATCH_SIZE = 5
+MAX_SCORING_PER_CYCLE = 150
 SELECTION_POOL_SIZE = 150
+SCORING_RETRY_BASE_MINUTES = 10
+SCORING_RETRY_MAX_MINUTES = 240
+EDITION_RETRY_SECONDS = 900
+
+ARTICLE_SCORE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "articles": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "interest": {"type": "integer", "minimum": 1, "maximum": 10},
+                    "novelty": {"type": "integer", "minimum": 1, "maximum": 10},
+                    "significance": {"type": "integer", "minimum": 1, "maximum": 10},
+                    "category": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "summary": {"type": "string"},
+                    "why_important": {"type": "string"},
+                },
+                "required": ["id", "interest", "novelty", "significance", "category", "reason", "summary", "why_important"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["articles"],
+    "additionalProperties": False,
+}
+
+EDITION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "article_ids": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "minItems": ARTICLES_PER_EDITION,
+            "maxItems": ARTICLES_PER_EDITION,
+        },
+    },
+    "required": ["article_ids"],
+    "additionalProperties": False,
+}
 
 
 def configure_logging() -> None:
@@ -141,6 +185,8 @@ def initialise_database(conn: sqlite3.Connection) -> None:
         "ai_summary": "TEXT",
         "ai_why_important": "TEXT",
         "ai_scored_at": "TEXT",
+        "ai_score_attempts": "INTEGER NOT NULL DEFAULT 0",
+        "ai_score_retry_after": "TEXT",
     }
     for name, sql_type in additions.items():
         if name not in columns:
@@ -267,17 +313,38 @@ def extract_json(text: str) -> dict:
     return json.loads(text)
 
 
-def call_json(client: OpenAI, prompt: str, max_output_tokens: int = 5000) -> dict:
+def call_json(
+    client: OpenAI,
+    prompt: str,
+    schema: dict,
+    schema_name: str,
+    max_output_tokens: int = 3000,
+) -> dict:
+    """Request schema-constrained JSON and reject incomplete responses."""
     response = client.responses.create(
         model=MODEL,
         input=prompt,
-        text={"format": {"type": "json_object"}},
+        text={"format": {
+            "type": "json_schema",
+            "name": schema_name,
+            "schema": schema,
+            "strict": True,
+        }},
         max_output_tokens=max_output_tokens,
     )
-    return extract_json(response.output_text)
+    if response.status != "completed":
+        details = getattr(response, "incomplete_details", None)
+        raise RuntimeError(
+            f"OpenAI response was not completed (status={response.status}, details={details})."
+        )
+    output_text = response.output_text
+    if not output_text:
+        raise RuntimeError("OpenAI returned an empty structured response.")
+    return extract_json(output_text)
 
 
 def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE) -> int:
+    now = iso_utc()
     rows = conn.execute("""
         SELECT a.id, a.title, a.summary, a.published_at,
                GROUP_CONCAT(DISTINCT s.name) AS source_names,
@@ -287,12 +354,14 @@ def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_P
         LEFT JOIN sources s ON s.id = x.source_id
         WHERE a.ai_scored_at IS NULL
           AND a.first_seen_at >= ?
+          AND (a.ai_score_retry_after IS NULL OR a.ai_score_retry_after <= ?)
         GROUP BY a.id
         ORDER BY a.first_seen_at DESC
         LIMIT ?
-    """, (iso_utc(now_utc() - timedelta(hours=36)), limit)).fetchall()
+    """, (iso_utc(now_utc() - timedelta(hours=36)), now, limit)).fetchall()
 
     if not rows:
+        logging.info("No unscored articles are currently eligible for scoring.")
         return 0
 
     client = get_openai_client()
@@ -317,49 +386,61 @@ underreported, useful, or help readers understand the world. Include serious new
 science, technology, culture, environment, and unusual overlooked stories.
 Do not penalise a story merely because it is from India or a less globally famous outlet.
 
-Return ONLY a JSON object with this shape:
-{{
-  "articles": [
-    {{
-      "id": 123,
-      "interest": 1,
-      "novelty": 1,
-      "significance": 1,
-      "category": "world",
-      "reason": "A concise internal editorial explanation, max 18 words.",
-      "summary": "A neutral, factual reader-facing summary in 2 short sentences, max 45 words total.",
-      "why_important": "Exactly two concise lines explaining why this story matters. Separate the lines with a newline."
-    }}
-  ]
-}}
-All three scores must be integers from 1 (low) to 10 (high).
-Include exactly one result for each supplied id. Do not invent ids.
-The summary and why_important must use only the supplied headline and RSS summary.
-If the RSS summary lacks enough information, be cautious; do not guess details,
-causes, numbers, quotes, locations or outcomes.
-The summary must be 2 short sentences and no more than 45 words.
-why_important must contain exactly two short lines separated by a newline.
-Do not repeat the headline verbatim.
+Score interest, novelty and significance as integers from 1 (low) to 10 (high).
+Include exactly one result for every supplied article ID, and do not invent IDs.
+Write a concise internal editorial reason of at most 18 words.
+Write a neutral, factual reader-facing summary in two short sentences, at most 45 words total.
+Write exactly two concise lines explaining why the story matters, separated by a newline.
+Use only the supplied headline and RSS summary. If information is insufficient, be cautious;
+do not guess details, causes, numbers, quotes, locations or outcomes. Do not repeat the headline verbatim.
+
 Articles:
 {json.dumps(payload, ensure_ascii=False)}
 """
         try:
-            result = call_json(client, prompt, max_output_tokens=3500)
-            returned = {int(item["id"]): item for item in result.get("articles", [])}
+            result = call_json(
+                client, prompt,
+                schema=ARTICLE_SCORE_SCHEMA,
+                schema_name="newsflash_article_scores",
+                max_output_tokens=2500,
+            )
+            items = result.get("articles")
+            if not isinstance(items, list) or len(items) != len(batch):
+                raise ValueError(f"Expected {len(batch)} article results; received invalid count.")
+
+            returned = {}
+            for item in items:
+                article_id = int(item["id"])
+                if article_id in returned:
+                    raise ValueError(f"Duplicate article ID returned: {article_id}")
+                returned[article_id] = item
+            expected_ids = {row["id"] for row in batch}
+            if set(returned) != expected_ids:
+                raise ValueError(
+                    f"Returned IDs do not match batch; missing={sorted(expected_ids-set(returned))}, "
+                    f"unexpected={sorted(set(returned)-expected_ids)}"
+                )
+
+            # Validate the whole batch before saving any results.
+            validated = {}
+            for row in batch:
+                item = returned[row["id"]]
+                scores = [int(item["interest"]), int(item["novelty"]), int(item["significance"])]
+                if any(value < 1 or value > 10 for value in scores):
+                    raise ValueError(f"Invalid score for article {row['id']}.")
+                validated[row["id"]] = (item, scores)
+
             with conn:
                 for row in batch:
-                    item = returned.get(row["id"])
-                    if not item:
-                        continue
-                    interest = max(1, min(10, int(item["interest"])))
-                    novelty = max(1, min(10, int(item["novelty"])))
-                    significance = max(1, min(10, int(item["significance"])))
+                    item, scores = validated[row["id"]]
+                    interest, novelty, significance = scores
                     score = round(interest * 0.50 + novelty * 0.30 + significance * 0.20, 2)
                     conn.execute("""
                         UPDATE articles
                         SET ai_interest=?, ai_novelty=?, ai_significance=?,
                             ai_score=?, ai_category=?, ai_reason=?,
-                            ai_summary=?, ai_why_important=?, ai_scored_at=?
+                            ai_summary=?, ai_why_important=?, ai_scored_at=?,
+                            ai_score_retry_after=NULL
                         WHERE id=? AND ai_scored_at IS NULL
                     """, (
                         interest, novelty, significance, score,
@@ -370,11 +451,27 @@ Articles:
                         iso_utc(), row["id"],
                     ))
                     scored += 1
-            logging.info("AI scored %d/%d articles in batch", len(returned), len(batch))
+            logging.info("AI scored %d/%d articles in batch", len(batch), len(batch))
+
         except Exception:
-            logging.exception("AI scoring batch failed; these articles will be retried")
-            # Continue with later batches; failed rows remain unscored for retry.
+            logging.exception("AI scoring batch failed; applying retry backoff")
+            failed_at = now_utc()
+            with conn:
+                for row in batch:
+                    current = conn.execute(
+                        "SELECT ai_score_attempts FROM articles WHERE id=?", (row["id"],)
+                    ).fetchone()
+                    attempts = (current["ai_score_attempts"] or 0) + 1
+                    delay = min(
+                        SCORING_RETRY_MAX_MINUTES,
+                        SCORING_RETRY_BASE_MINUTES * (2 ** min(attempts - 1, 5)),
+                    )
+                    conn.execute("""
+                        UPDATE articles SET ai_score_attempts=?, ai_score_retry_after=?
+                        WHERE id=? AND ai_scored_at IS NULL
+                    """, (attempts, iso_utc(failed_at + timedelta(minutes=delay)), row["id"]))
     return scored
+
 
 
 def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.Row]:
@@ -442,7 +539,12 @@ Return exactly {ARTICLES_PER_EDITION} distinct IDs, all from the supplied candid
 Candidates:
 {json.dumps(payload, ensure_ascii=False)}
 """
-    result = call_json(client, prompt, max_output_tokens=1200)
+    result = call_json(
+        client, prompt,
+        schema=EDITION_SCHEMA,
+        schema_name="newsflash_daily_edition",
+        max_output_tokens=1200,
+    )
     ids = result.get("article_ids", [])
     valid_ids = {row["id"] for row in candidates}
     chosen = []
@@ -562,7 +664,7 @@ def run_worker(conn: sqlite3.Connection, interval_minutes: int) -> None:
         if (
             local_now.time() >= EDITION_TIME
             and not edition_exists(conn, today)
-            and seconds_since_attempt >= 300
+            and seconds_since_attempt >= EDITION_RETRY_SECONDS
         ):
             try:
                 # Catch up on any pending articles before making today's edition.
@@ -570,7 +672,8 @@ def run_worker(conn: sqlite3.Connection, interval_minutes: int) -> None:
                 publish_daily_edition(conn, local_now)
             except Exception:
                 logging.exception(
-                    "Could not publish edition %s; will retry in five minutes", today
+                    "Could not publish edition %s; will retry in %d seconds",
+                    today, EDITION_RETRY_SECONDS
                 )
             last_edition_attempt = time.monotonic()
 
