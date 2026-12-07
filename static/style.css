@@ -1860,3 +1860,66 @@ body.quiz-open { overflow: hidden; }
 .account-reminder{position:fixed!important;top:14px;left:50%;transform:translateX(-50%);z-index:1200;border:2px solid #171717!important;border-radius:999px;box-shadow:4px 4px 0 #171717}
 .about-card{max-width:780px;margin:28px auto;padding:clamp(24px,5vw,48px);border:2px solid #171717;border-radius:18px;background:#c9e2f7;box-shadow:7px 7px 0 #171717}.about-card h1{font:clamp(38px,6vw,58px) "Lilita One",sans-serif}.about-card p{font:17px/1.65 "Fredoka",sans-serif}.about-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:22px}.about-value{padding:15px;border:1.5px solid #171717;border-radius:12px;background:#fff8e9}.about-value strong{display:block;font:20px "Lilita One",sans-serif}.about-share{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.about-share button,.about-share a{display:inline-flex;align-items:center;gap:8px;padding:12px 17px;border:2px solid #171717;border-radius:999px;background:#dce9d8;color:#171717;box-shadow:3px 3px 0 #171717;font:700 13px "Fredoka",sans-serif;text-decoration:none;cursor:pointer}.about-share svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}.share-note{min-height:20px;font:13px "Fredoka",sans-serif;color:#514638}
 @media(max-width:600px){.account-reminder{top:8px;width:calc(100% - 24px);max-width:440px;flex-wrap:wrap;gap:3px 8px;padding:7px 36px 7px 10px;font-size:11px}.daily-goals-launcher{right:14px;bottom:14px;padding:12px 15px}.daily-goals-overlay{padding:20px 12px 78px}.daily-goals-panel{max-height:75vh}}
+
+/* Tactile button interactions */
+button,
+.btn,
+.nav-link,
+.about-share a,
+.about-share button,
+.daily-goals-launcher,
+.read-more,
+.take-quiz {
+    transition:
+        transform 120ms ease,
+        box-shadow 120ms ease,
+        background-color 120ms ease;
+}
+
+button:hover,
+.btn:hover,
+.nav-link:hover,
+.about-share a:hover,
+.about-share button:hover,
+.daily-goals-launcher:hover,
+.read-more:hover,
+.take-quiz:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 #171717;
+}
+
+button:active,
+.btn:active,
+.nav-link:active,
+.about-share a:active,
+.about-share button:active,
+.daily-goals-launcher:active,
+.read-more:active,
+.take-quiz:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 #171717;
+}
+
+/* About Us feature cards — tactile interaction */
+.about-value {
+    box-shadow: 4px 4px 0 #171717;
+    transition:
+        transform 140ms ease,
+        box-shadow 140ms ease;
+}
+
+.about-value:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0 #171717;
+}
+
+.about-value:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #171717;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .about-value {
+        transition: none;
+    }
+}

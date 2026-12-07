@@ -1,8 +1,183 @@
+
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>About NEWSFLASH</title><link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
-<body>{% if not has_newsflash_account %}<div class="account-reminder" id="account-reminder"><span>Save your reading progress across devices.</span><a href="{{ url_for('account', mode='register') }}">CREATE A FREE ACCOUNT <span aria-hidden="true">→</span></a><button type="button" class="account-reminder-close" aria-label="Dismiss account reminder" onclick="localStorage.setItem('NEWSFLASH_ACCOUNT_BANNER_DISMISSED','1');this.parentElement.remove()">×</button></div>{% endif %}<div class="background-dots"></div><header class="site-header"><a href="/" class="masthead">NEWSFLASH</a><p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p></header>
-<nav class="main-nav" aria-label="Main navigation"><a href="/" class="nav-button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg></a><a href="/profile" class="nav-button" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg></a><a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg></a><a href="/impact" class="nav-button" aria-label="Impact" title="Impact"><svg viewBox="0 0 24 24"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg></a><a href="/about" class="nav-button active" aria-label="About us" title="About us"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></a></nav>
-<main><section class="about-card"><p class="eyebrow">A LITTLE ABOUT US</p><h1>Less scrolling. More knowing.</h1><p>NEWSFLASH is a small project built around a simple idea: keeping up with the world shouldn't mean getting lost in an endless social media feed.</p><p>We bring together interesting stories from established news sources, add concise context about why they matter, and make discovering the world a little more engaging.</p><div class="about-values"><div class="about-value"><strong>Curated</strong><span>Stories gathered from a range of journalistic sources.</span></div><div class="about-value"><strong>Context first</strong><span>Quick summaries that help explain why a story matters.</span></div><div class="about-value"><strong>Curiosity rewarded</strong><span>Quizzes, goals and streaks make learning part of the experience.</span></div></div><h2>Spread the word!</h2><p>If you like NEWSFLASH, share it with someone who might too.</p><div class="about-share"><button type="button" id="native-share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg>SHARE NEWSFLASH</button><button type="button" id="copy-pitch"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3"/></svg>COPY PITCH + LINK</button><a id="whatsapp-share" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4A8 8 0 1 1 20 11.5Z"/><path d="M9 8.5c.6 2.2 2.3 3.9 4.5 4.5l1.2-1.2 2 1c-.2 1.2-1.1 2-2.3 2-3.6-.5-6.5-3.4-7-7 0-1.2.8-2.1 2-2.3l1 2L9 8.5Z"/></svg>WHATSAPP</a><a id="facebook-share" target="_blank" rel="noopener">f&nbsp; SHARE ON FACEBOOK</a></div><p class="share-note" id="share-note" aria-live="polite">On mobile, Share Newsflash opens your device's share sheet, where supported apps such as WhatsApp and Instagram may appear.</p></section></main>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About NEWSFLASH</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+{% if not has_newsflash_account %}
+<div class="account-reminder" id="account-reminder">
+    <span>Save your reading progress across devices.</span>
+    <a href="{{ url_for('account', mode='register') }}">CREATE A FREE ACCOUNT <span aria-hidden="true">→</span></a>
+    <button type="button" class="account-reminder-close" aria-label="Dismiss account reminder" onclick="localStorage.setItem('NEWSFLASH_ACCOUNT_BANNER_DISMISSED','1');this.parentElement.remove()">×</button>
+</div>
+{% endif %}
+
+<div class="background-dots"></div>
+
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg>
+    </a>
+    <a href="/profile" class="nav-button" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg>
+    </a>
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
+        <svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg>
+    </a>
+    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
+        <svg viewBox="0 0 24 24"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg>
+    </a>
+    <a href="/about" class="nav-button active" aria-label="About us" title="About us">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+    </a>
+</nav>
+
+<main>
+    <section class="about-card">
+        <p class="eyebrow">A LITTLE ABOUT US</p>
+
+        <h1>Less scrolling. More knowing.</h1>
+
+        <p>NEWSFLASH is a small project built around a simple idea: keeping up with the world shouldn't mean getting lost in an endless social media feed.</p>
+
+        <p>We bring together interesting stories from established news sources, add concise context about why they matter, and make discovering the world a little more engaging.</p>
+
+        <div class="about-values">
+            <div class="about-value">
+                <strong>Curated</strong>
+                <span>Stories gathered from a range of journalistic sources.</span>
+            </div>
+
+            <div class="about-value">
+                <strong>Context first</strong>
+                <span>Quick summaries that help explain why a story matters.</span>
+            </div>
+
+            <div class="about-value">
+                <strong>Curiosity rewarded</strong>
+                <span>Quizzes, goals and streaks make learning part of the experience.</span>
+            </div>
+        </div>
+
+        <h2>Spread the word!</h2>
+        <p>If you like NEWSFLASH, share it with someone who might too.</p>
+
+        <div class="about-share">
+            <button type="button" id="native-share">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="18" cy="5" r="3"/>
+                    <circle cx="6" cy="12" r="3"/>
+                    <circle cx="18" cy="19" r="3"/>
+                    <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/>
+                </svg>
+                SHARE NEWSFLASH
+            </button>
+
+            <button type="button" id="copy-pitch">
+                <svg viewBox="0 0 24 24">
+                    <rect x="8" y="8" width="12" height="13" rx="2"/>
+                    <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3"/>
+                </svg>
+                COPY PITCH + LINK
+            </button>
+
+            <a id="whatsapp-share" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24">
+                    <path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4A8 8 0 1 1 20 11.5Z"/>
+                    <path d="M9 8.5c.6 2.2 2.3 3.9 4.5 4.5l1.2-1.2 2 1c-.2 1.2-1.1 2-2.3 2-3.6-.5-6.5-3.4-7-7 0-1.2.8-2.1 2-2.3l1 2L9 8.5Z"/>
+                </svg>
+                WHATSAPP
+            </a>
+
+            <a id="facebook-share" target="_blank" rel="noopener">
+                f&nbsp; SHARE ON FACEBOOK
+            </a>
+        </div>
+
+        <p class="share-note" id="share-note" aria-live="polite">
+            On mobile, Share Newsflash opens your device's share sheet, where supported apps such as WhatsApp and Instagram may appear.
+        </p>
+    </section>
+</main>
+
 <script>
-(()=>{const url=location.origin+'/';const pitch='Discover NEWSFLASH — interesting stories, quick context, and less endless scrolling. The world is weird. Stay informed. '+url;const note=document.getElementById('share-note');document.getElementById('whatsapp-share').href='https://wa.me/?text='+encodeURIComponent(pitch);document.getElementById('facebook-share').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url)+'&quote='+encodeURIComponent(pitch);async function copy(){try{await navigator.clipboard.writeText(pitch);note.textContent='Copied! Paste the pitch wherever you want to share it.'}catch(e){note.textContent='Clipboard access is unavailable here. Use your browser share menu or copy the website address: '+url}}document.getElementById('copy-pitch').addEventListener('click',copy);document.getElementById('native-share').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:'NEWSFLASH',text:'Discover NEWSFLASH — interesting stories, quick context, and less endless scrolling. The world is weird. Stay informed.',url})}catch(e){if(e.name!=='AbortError')note.textContent='Sharing was unavailable. You can copy the pitch or use one of the share links.'}}else{note.textContent='Your browser does not support the share sheet. Use Copy Pitch, WhatsApp or Facebook below.'}})})();
-</script><script>(()=>{const b=document.getElementById('account-reminder');if(b&&localStorage.getItem('NEWSFLASH_ACCOUNT_BANNER_DISMISSED')==='1')b.remove()})();</script>{% include "partials/floating_daily_goals.html" %}</body></html>
+(() => {
+    const url = location.origin + '/';
+
+    const pitch = "Newsflash is a website built around a simple idea: keeping up with the world shouldn't mean getting lost in an endless social media feed. They bring together interesting stories from established news sources, add concise context about why they matter, and make discovering the world a little more engaging.";
+
+    const pitchWithLink = pitch + ' ' + url;
+
+    const note = document.getElementById('share-note');
+
+    // WhatsApp sharing
+    document.getElementById('whatsapp-share').href =
+        'https://wa.me/?text=' + encodeURIComponent(pitchWithLink);
+
+    // Facebook sharing
+    document.getElementById('facebook-share').href =
+        'https://www.facebook.com/sharer/sharer.php?u=' +
+        encodeURIComponent(url) +
+        '&quote=' +
+        encodeURIComponent(pitch);
+
+    // Copy pitch and website link
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(pitchWithLink);
+            note.textContent = 'Copied! Paste the pitch wherever you want to share it.';
+        } catch (e) {
+            note.textContent = 'Clipboard access is unavailable here. Use your browser share menu or copy the website address: ' + url;
+        }
+    }
+
+    document.getElementById('copy-pitch').addEventListener('click', copy);
+
+    // Native sharing (mobile and supported browsers)
+    document.getElementById('native-share').addEventListener('click', async () => {
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: 'NEWSFLASH',
+                    text: pitch,
+                    url: url
+                });
+            } catch (e) {
+                if (e.name !== 'AbortError') {
+                    note.textContent = 'Sharing was unavailable. You can copy the pitch or use one of the share links.';
+                }
+            }
+        } else {
+            note.textContent = 'Your browser does not support the share sheet. Use Copy Pitch, WhatsApp or Facebook below.';
+        }
+    });
+})();
+</script>
+
+<script>
+(() => {
+    const b = document.getElementById('account-reminder');
+    if (b && localStorage.getItem('NEWSFLASH_ACCOUNT_BANNER_DISMISSED') === '1') {
+        b.remove();
+    }
+})();
+</script>
+
+{% include "partials/floating_daily_goals.html" %}
+
+</body>
+</html>
