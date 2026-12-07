@@ -2426,3 +2426,77 @@ button:active,
 .profile-cosmetic-name .cosmetic-username {
     color: var(--plate-fg) !important;
 }
+
+
+/* Expanded nameplate textures: shared by leaderboard rows, profile labels and previews. */
+.leader-row[style*="--row-bg"].nameplate-halftone,
+.cosmetic-swatch.nameplate-halftone,
+.cosmetic-nameplate.nameplate-halftone {
+    background-image: radial-gradient(rgba(23,23,23,.24) 1.5px, transparent 1.8px);
+    background-size: 8px 8px;
+}
+.leader-row[style*="--row-bg"].nameplate-checker,
+.cosmetic-swatch.nameplate-checker,
+.cosmetic-nameplate.nameplate-checker {
+    background-image: conic-gradient(rgba(23,23,23,.12) 25%, transparent 0 50%, rgba(23,23,23,.12) 0 75%, transparent 0);
+    background-size: 18px 18px;
+}
+.leader-row[style*="--row-bg"].nameplate-waves,
+.cosmetic-swatch.nameplate-waves,
+.cosmetic-nameplate.nameplate-waves {
+    background-image: repeating-radial-gradient(ellipse at 0 100%, transparent 0 10px, rgba(255,255,255,.18) 11px 12px, transparent 13px 22px);
+    background-size: 72px 48px;
+}
+.leader-row[style*="--row-bg"].nameplate-starfield,
+.cosmetic-swatch.nameplate-starfield,
+.cosmetic-nameplate.nameplate-starfield {
+    background-image: radial-gradient(circle, rgba(255,255,255,.65) 1px, transparent 1.7px), radial-gradient(circle, rgba(23,23,23,.22) 1px, transparent 1.7px);
+    background-size: 23px 21px, 31px 29px;
+    background-position: 0 0, 11px 13px;
+}
+.leader-row[style*="--row-bg"].nameplate-crosshatch,
+.cosmetic-swatch.nameplate-crosshatch,
+.cosmetic-nameplate.nameplate-crosshatch {
+    background-image: repeating-linear-gradient(45deg, rgba(23,23,23,.10) 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, rgba(23,23,23,.10) 0 1px, transparent 1px 9px);
+}
+.leader-row[style*="--row-bg"].nameplate-circuit,
+.cosmetic-swatch.nameplate-circuit,
+.cosmetic-nameplate.nameplate-circuit {
+    background-image: radial-gradient(circle at 7px 7px, rgba(255,255,255,.45) 0 2px, transparent 2.5px), linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px);
+    background-size: 28px 28px, 14px 14px, 14px 14px;
+}
+.leader-row[style*="--row-bg"].nameplate-zigzag,
+.cosmetic-swatch.nameplate-zigzag,
+.cosmetic-nameplate.nameplate-zigzag {
+    background-image: linear-gradient(135deg, transparent 42%, rgba(255,255,255,.18) 42% 50%, transparent 50%), linear-gradient(225deg, transparent 42%, rgba(23,23,23,.10) 42% 50%, transparent 50%);
+    background-size: 22px 22px;
+}
+.leader-row[style*="--row-bg"].nameplate-comic,
+.cosmetic-swatch.nameplate-comic,
+.cosmetic-nameplate.nameplate-comic {
+    background-image: radial-gradient(rgba(23,23,23,.22) 2px, transparent 2.5px), repeating-linear-gradient(115deg, transparent 0 28px, rgba(255,255,255,.12) 29px 31px, transparent 32px 48px);
+    background-size: 11px 11px, 100% 100%;
+}
+.leader-row[style*="--row-bg"].nameplate-prism,
+.cosmetic-swatch.nameplate-prism,
+.cosmetic-nameplate.nameplate-prism {
+    background-image: repeating-linear-gradient(115deg, transparent 0 13px, rgba(255,255,255,.18) 14px 19px, transparent 20px 32px), linear-gradient(25deg, transparent 35%, rgba(255,255,255,.12) 50%, transparent 65%);
+}
+.leader-row[style*="--row-bg"].nameplate-diamonds,
+.cosmetic-swatch.nameplate-diamonds,
+.cosmetic-nameplate.nameplate-diamonds {
+    background-image: repeating-linear-gradient(45deg, transparent 0 11px, rgba(23,23,23,.13) 11px 12px, transparent 12px 22px), repeating-linear-gradient(-45deg, transparent 0 11px, rgba(23,23,23,.13) 11px 12px, transparent 12px 22px);
+}
+.leader-row[style*="--row-bg"].nameplate-artdeco,
+.cosmetic-swatch.nameplate-artdeco,
+.cosmetic-nameplate.nameplate-artdeco {
+    background-image: repeating-radial-gradient(ellipse at 50% 110%, transparent 0 8px, rgba(255,255,255,.22) 9px 10px, transparent 11px 18px);
+    background-size: 54px 42px;
+}
+.leader-row[style*="--row-bg"].nameplate-confetti,
+.cosmetic-swatch.nameplate-confetti,
+.cosmetic-nameplate.nameplate-confetti {
+    background-image: radial-gradient(circle, rgba(23,23,23,.22) 0 2px, transparent 2.5px), radial-gradient(circle, rgba(255,255,255,.55) 0 2px, transparent 2.5px), linear-gradient(45deg, transparent 46%, rgba(255,255,255,.22) 47% 53%, transparent 54%);
+    background-size: 29px 23px, 37px 31px, 19px 19px;
+    background-position: 0 0, 13px 9px, 5px 3px;
+}
