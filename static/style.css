@@ -2523,3 +2523,51 @@ button:active,
     background-image: radial-gradient(circle at 50% 50%, transparent 0 9px, rgba(255,255,255,.24) 9.5px 10.5px, transparent 11px);
     background-size: 26px 22px;
 }
+
+
+/* About page – impact card hover effects */
+.about-impact-link {
+    transition:
+        transform 180ms ease,
+        box-shadow 180ms ease,
+        background-color 180ms ease;
+}
+
+.about-impact-link:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 8px 8px 0 #171717;
+    background-color: #ffedc7;
+}
+
+/* Explore Our Impact button */
+.about-impact-button {
+    transition:
+        transform 140ms ease,
+        box-shadow 140ms ease,
+        background-color 140ms ease;
+}
+
+.about-impact-button:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 #171717;
+    background-color: #ffe69a;
+}
+
+.about-impact-button:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #171717;
+}
+
+/* Keyboard accessibility */
+.about-impact-button:focus-visible {
+    outline: 3px dashed #171717;
+    outline-offset: 5px;
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+    .about-impact-link,
+    .about-impact-button {
+        transition: none;
+    }
+}
