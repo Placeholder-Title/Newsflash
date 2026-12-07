@@ -1963,3 +1963,69 @@ button:active,
         transition: none;
     }
 }
+
+/* Daily goals: colourful comic-book reward cards */
+.daily-quiz-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 28px 0 12px;
+}
+.daily-quiz-heading h3 {
+    margin: 0;
+    font: 26px "Lilita One", sans-serif;
+}
+.daily-quiz-heading .eyebrow { margin: 0 0 4px; }
+.daily-quiz-heading .daily-subtitle { margin: 4px 0 0; }
+.daily-quiz-total { flex-shrink: 0; }
+
+.daily-quiz-goals .daily-goal-card:nth-child(1) { background: #d9edff; }
+.daily-quiz-goals .daily-goal-card:nth-child(2) { background: #f9d9e8; }
+
+.daily-goals-panel {
+    border-width: 3px;
+    box-shadow: 8px 8px 0 #171717;
+}
+.floating-goal {
+    border: 2.5px solid #171717;
+    border-radius: 12px;
+    box-shadow: 4px 4px 0 #171717;
+    transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.floating-goal:nth-child(4n + 1) { background: #ffe1a8; }
+.floating-goal:nth-child(4n + 2) { background: #ccebdc; }
+.floating-goal:nth-child(4n + 3) { background: #d9e5ff; }
+.floating-goal:nth-child(4n) { background: #f7d5e5; }
+.floating-goal:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 #171717;
+}
+.floating-goal button {
+    border: 2px solid #171717;
+    box-shadow: 2px 2px 0 #171717;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.floating-goal button:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 #171717;
+}
+.floating-goal button:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+.daily-goals-feedback {
+    min-height: 18px;
+    margin: 7px 0 0;
+    font: 600 12px "Fredoka", sans-serif;
+}
+.daily-goals-feedback:empty { display: none; }
+
+@media (max-width: 560px) {
+    .daily-quiz-heading { align-items: flex-start; }
+    .daily-quiz-heading h3 { font-size: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .floating-goal,
+    .floating-goal button { transition: none; }
+}

@@ -1603,8 +1603,10 @@ def claim_daily_goal(goal_key):
             day_counts = get_daily_read_counts(conn, g.visitor_id)
             progress = day_counts.get(day_key, 0)
         else:
-            rows = conn.execute("SELECT completed_at FROM quiz_attempts WHERE visitor_id = ?", (g.visitor_id,)).fetchall()
-            progress = sum(1 for row in rows if parse_read_timestamp(row["completed_at"]).astimezone(IST).date() == now.date())
+            # Use the exact same daily aggregation as both the profile and popup.
+            # This prevents the claim endpoint from disagreeing with displayed progress.
+            daily_state = build_daily_stats(conn, g.visitor_id)
+            progress = int(daily_state.get("quizzes_completed_today", 0))
             threshold = goal["target"]
         if progress < threshold:
             return {"error": "This goal has not been completed yet.", "progress": progress, "required": threshold}, 400
