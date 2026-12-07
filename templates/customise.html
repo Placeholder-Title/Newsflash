@@ -109,7 +109,7 @@ cosmeticGrid.addEventListener('click', async event => {
         preview.style.setProperty('--row-bg', button.dataset.background);
         preview.style.setProperty('--row-fg', button.dataset.foreground);
         preview.style.setProperty('--row-pattern', button.dataset.pattern);
-        preview.className = preview.className.replace(/\\bnameplate-[a-z0-9-]+\\b/g, '').trim();
+        Array.from(preview.classList).filter(className => className.startsWith('nameplate-')).forEach(className => preview.classList.remove(className));
         preview.classList.add('nameplate-' + button.dataset.pattern);
         preview.dataset.nameplate = button.dataset.item;
 
