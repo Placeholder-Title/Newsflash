@@ -386,155 +386,346 @@ def _max_consecutive_days(day_keys):
 
 
 def get_achievement_metrics(conn, visitor_id):
-    """Aggregate the visitor's lifetime activity for achievement checks."""
-    articles = conn.execute(
-        "SELECT COUNT(*) FROM visitor_articles WHERE visitor_id = ?", (visitor_id,)
-    ).fetchone()[0]
-    quizzes = conn.execute(
-        "SELECT COUNT(*) FROM quiz_attempts WHERE visitor_id = ?", (visitor_id,)
-    ).fetchone()[0]
-    perfect_quizzes = conn.execute(
-        "SELECT COUNT(*) FROM quiz_attempts WHERE visitor_id = ? AND total > 0 AND score = total",
-        (visitor_id,),
-    ).fetchone()[0]
-    zero_quiz = conn.execute(
-        "SELECT 1 FROM quiz_attempts WHERE visitor_id = ? AND score = 0 LIMIT 1",
-        (visitor_id,),
-    ).fetchone() is not None
-
-    category_rows = conn.execute(
-        """SELECT LOWER(TRIM(a.ai_category)) AS category, COUNT(DISTINCT va.article_id) AS amount
-           FROM visitor_articles va JOIN articles a ON a.id = va.article_id
-           WHERE va.visitor_id = ? AND a.ai_category IS NOT NULL AND TRIM(a.ai_category) <> ''
-           GROUP BY LOWER(TRIM(a.ai_category))""",
+    """Aggregate lifetime reading, source, category and quiz activity."""
+    article_rows = conn.execute(
+        """SELECT va.article_id, va.first_clicked_at, a.ai_category, a.published_at
+           FROM visitor_articles va
+           JOIN articles a ON a.id = va.article_id
+           WHERE va.visitor_id = ?
+           ORDER BY va.first_clicked_at, va.article_id""",
         (visitor_id,),
     ).fetchall()
-    category_counts = {row['category']: row['amount'] for row in category_rows}
-    category_aliases = {
-        'foreign affairs': 'foreign_affairs',
-        'art & culture': 'art_culture',
-    }
-    normalized_categories = {
-        category_aliases.get(key, key.replace(' ', '_').replace('&', '').strip('_')): value
-        for key, value in category_counts.items()
-    }
-    known_category_names = {
-        'nature', 'science', 'technology', 'foreign_affairs', 'india',
-        'business', 'health', 'art_culture', 'oddities', 'general'
-    }
-    categories_read = len(known_category_names.intersection(normalized_categories))
+    articles = len(article_rows)
 
-    sources = conn.execute(
-        """SELECT COUNT(DISTINCT s.id)
+    def normalise_category(value):
+        if not value:
+            return None
+        value = value.strip().lower()
+        aliases = {"foreign affairs": "foreign_affairs", "art & culture": "art_culture"}
+        key = aliases.get(value, value.replace(" ", "_").replace("&", "").strip("_"))
+        known = {
+            "nature", "science", "technology", "foreign_affairs", "india",
+            "business", "health", "art_culture", "oddities", "general",
+        }
+        return key if key in known else None
+
+    known_categories = {
+        "nature", "science", "technology", "foreign_affairs", "india",
+        "business", "health", "art_culture", "oddities", "general",
+    }
+    category_counts = {}
+    source_ids_by_article = {}
+    source_rows = conn.execute(
+        """SELECT ax.article_id, s.id AS source_id, s.name AS source_name
            FROM visitor_articles va
            JOIN article_sources ax ON ax.article_id = va.article_id
            JOIN sources s ON s.id = ax.source_id
            WHERE va.visitor_id = ?""",
         (visitor_id,),
-    ).fetchone()[0]
+    ).fetchall()
+    for row in source_rows:
+        source_ids_by_article.setdefault(row["article_id"], set()).add(row["source_id"])
 
+    all_sources = set()
+    source_article_counts = {}
+    category_source_articles = {}
     daily_reads = get_daily_read_counts(conn, visitor_id)
-    max_daily_reads = max(daily_reads.values(), default=0)
-    longest_streak = _max_consecutive_days(
-        [day_key for day_key, count in daily_reads.items() if count >= 1]
-    )
+    daily_categories = {}
+    daily_sources = {}
+    daily_category_counts = {}
+    daily_oddities = {}
+    daily_sequences = {}
 
-    quiz_rows = conn.execute(
-        "SELECT completed_at FROM quiz_attempts WHERE visitor_id = ?", (visitor_id,)
-    ).fetchall()
-    daily_quizzes = {}
-    for row in quiz_rows:
-        day_key = parse_read_timestamp(row['completed_at']).astimezone(IST).date().isoformat()
-        daily_quizzes[day_key] = daily_quizzes.get(day_key, 0) + 1
+    night_owl = early_bird = breaking_read = lunch_break = False
+    commuter_days = set()
+    midnight_days = set()
+    archive_articles = week_old_articles = breaking_24h = 0
 
-    all_days = set(daily_reads) | set(daily_quizzes)
-    days_all_read_goals = sum(1 for count in daily_reads.values() if count >= 18)
-    days_any_goal = sum(
-        1 for day_key in all_days
-        if daily_reads.get(day_key, 0) >= 3 or daily_quizzes.get(day_key, 0) >= 1
-    )
-    double_duty_days = sum(
-        1 for day_key in all_days
-        if daily_reads.get(day_key, 0) >= 18 and daily_quizzes.get(day_key, 0) >= 3
-    )
+    for row in article_rows:
+        article_id = row["article_id"]
+        clicked = parse_read_timestamp(row["first_clicked_at"])
+        local_clicked = clicked.astimezone(IST)
+        day_key = local_clicked.date().isoformat()
+        category = normalise_category(row["ai_category"])
 
-    read_rows = conn.execute(
-        """SELECT va.first_clicked_at, a.published_at
-           FROM visitor_articles va JOIN articles a ON a.id = va.article_id
-           WHERE va.visitor_id = ?""",
-        (visitor_id,),
-    ).fetchall()
-    night_owl = early_bird = breaking_read = False
-    for row in read_rows:
-        clicked = parse_read_timestamp(row['first_clicked_at']).astimezone(IST)
-        if 0 <= clicked.hour < 4:
+        if category:
+            category_counts[category] = category_counts.get(category, 0) + 1
+            daily_categories.setdefault(day_key, set()).add(category)
+            for source_id in source_ids_by_article.get(article_id, set()):
+                category_source_articles.setdefault(category, {}).setdefault(source_id, set()).add(article_id)
+            counts_for_day = daily_category_counts.setdefault(day_key, {})
+            counts_for_day[category] = counts_for_day.get(category, 0) + 1
+            daily_sequences.setdefault(day_key, []).append(category)
+            if category == "oddities":
+                daily_oddities[day_key] = daily_oddities.get(day_key, 0) + 1
+
+        if 0 <= local_clicked.hour < 4:
             night_owl = True
-        if clicked.hour < 6:
+            midnight_days.add(day_key)
+        if local_clicked.hour < 6:
             early_bird = True
-        published_value = row['published_at']
+        if 12 <= local_clicked.hour < 14:
+            lunch_break = True
+        if 7 <= local_clicked.hour < 10:
+            commuter_days.add(day_key)
+
+        article_sources = source_ids_by_article.get(article_id, set())
+        if article_sources:
+            all_sources.update(article_sources)
+            daily_sources.setdefault(day_key, set()).update(article_sources)
+            for source_id in article_sources:
+                source_article_counts[source_id] = source_article_counts.get(source_id, 0) + 1
+
+        published_value = row["published_at"]
         if published_value:
             try:
                 try:
                     published = parse_read_timestamp(published_value)
-                except ValueError:
-                    # Some RSS feeds expose RFC 2822 dates instead of ISO timestamps.
+                except (ValueError, TypeError, AttributeError):
                     published = parsedate_to_datetime(published_value)
                     if published.tzinfo is None:
                         published = published.replace(tzinfo=timezone.utc)
                     published = published.astimezone(timezone.utc)
-                delta = (clicked.astimezone(timezone.utc) - published).total_seconds()
-                if 0 <= delta <= 300:
+                age_seconds = (clicked - published).total_seconds()
+                if age_seconds >= 30 * 86400:
+                    archive_articles += 1
+                elif age_seconds >= 7 * 86400:
+                    week_old_articles += 1
+                if 0 <= age_seconds <= 86400:
+                    breaking_24h += 1
+                if 0 <= age_seconds <= 300:
                     breaking_read = True
-            except (TypeError, ValueError, AttributeError, OverflowError):
+            except (TypeError, ValueError, AttributeError, OverflowError, IndexError):
                 pass
-        if night_owl and early_bird and breaking_read:
+
+    categories_read = len(known_categories.intersection(category_counts))
+    max_category_reads = max(category_counts.values(), default=0)
+    categories_10plus = sum(1 for amount in category_counts.values() if amount >= 10)
+    max_sources_per_category = 0
+    category_with_multiple_sources = 0
+    for source_map in category_source_articles.values():
+        source_ids = list(source_map)
+        distinct_article_count = len(set().union(*source_map.values())) if source_map else 0
+        if distinct_article_count >= 2:
+            max_sources_per_category = max(max_sources_per_category, len(source_ids))
+        for first_index, first_source in enumerate(source_ids):
+            for second_source in source_ids[first_index + 1:]:
+                if any(a != b for a in source_map[first_source] for b in source_map[second_source]):
+                    category_with_multiple_sources = 1
+                    break
+            if category_with_multiple_sources:
+                break
+    max_source_articles = max(source_article_counts.values(), default=0)
+    max_daily_categories = max((len(items) for items in daily_categories.values()), default=0)
+    max_daily_sources = max((len(items) for items in daily_sources.values()), default=0)
+    max_daily_oddities = max(daily_oddities.values(), default=0)
+    max_daily_category_reads = max(
+        (max(counts.values(), default=0) for counts in daily_category_counts.values()),
+        default=0,
+    )
+    days_five_categories = sum(1 for items in daily_categories.values() if len(items) >= 5)
+    days_all_categories = sum(1 for items in daily_categories.values() if len(items) >= 10)
+
+    science_tech_nature_day = 0
+    culture_india_foreign_day = 0
+    newsroom_day = 0
+    reverse_alpha_categories = 0
+    for day_key, categories in daily_categories.items():
+        if {"science", "technology", "nature"}.issubset(categories):
+            science_tech_nature_day = 1
+        if {"art_culture", "india", "foreign_affairs"}.issubset(categories):
+            culture_india_foreign_day = 1
+    for day_key, source_set in daily_sources.items():
+        if daily_reads.get(day_key, 0) >= 10 and len(source_set) >= 5:
+            newsroom_day = 1
             break
+
+    # The Contrarian condition looks for five consecutive, distinct category
+    # appearances in descending alphabetical order on a single IST day.
+    for sequence in daily_sequences.values():
+        collapsed = []
+        for category in sequence:
+            if not collapsed or collapsed[-1] != category:
+                collapsed.append(category)
+        for start in range(max(0, len(collapsed) - 4)):
+            candidate = collapsed[start:start + 5]
+            if len(candidate) == 5 and all(candidate[i] > candidate[i + 1] for i in range(4)):
+                reverse_alpha_categories = 1
+                break
+        if reverse_alpha_categories:
+            break
+
+    # Calendar and streak metrics.
+    read_days = len(daily_reads)
+    longest_streak = _max_consecutive_days([key for key, count in daily_reads.items() if count >= 1])
+    three_read_streak = _max_consecutive_days([key for key, count in daily_reads.items() if count >= 3])
+    days_five_reads = sum(1 for count in daily_reads.values() if count >= 5)
+    month_day_counts = {}
+    sunday_reads = {}
+    weekend_weeks = set()
+    for day_key, count in daily_reads.items():
+        day = date.fromisoformat(day_key)
+        month_key = day.strftime("%Y-%m")
+        month_day_counts[month_key] = month_day_counts.get(month_key, 0) + 1
+        if day.weekday() == 6:
+            sunday_reads[day_key] = count
+        if day.weekday() >= 5:
+            monday = day - timedelta(days=day.weekday())
+            weekend_weeks.add(monday.isoformat())
+    max_month_read_days = max(month_day_counts.values(), default=0)
+    max_sunday_reads = max(sunday_reads.values(), default=0)
+    consecutive_weekends = _max_consecutive_days(weekend_weeks)
+
+    # Quiz performance and quiz-category coverage.
+    quiz_rows = conn.execute(
+        """SELECT qa.score, qa.total, qa.completed_at, a.ai_category
+           FROM quiz_attempts qa
+           LEFT JOIN articles a ON a.id = qa.article_id
+           WHERE qa.visitor_id = ?
+           ORDER BY qa.completed_at, qa.id""",
+        (visitor_id,),
+    ).fetchall()
+    quizzes = len(quiz_rows)
+    perfect_quizzes = 0
+    zero_quiz = False
+    perfect_after_zero = False
+    zero_seen = False
+    quiz_categories = set()
+    daily_quizzes = {}
+    two_plus_quiz_streak = perfect_quiz_streak = 0
+    current_two_plus = current_perfect = 0
+    for quiz in quiz_rows:
+        score = int(quiz["score"])
+        total = int(quiz["total"])
+        quiz_day = parse_read_timestamp(quiz["completed_at"]).astimezone(IST).date().isoformat()
+        daily_quizzes[quiz_day] = daily_quizzes.get(quiz_day, 0) + 1
+        quiz_category = normalise_category(quiz["ai_category"])
+        if quiz_category:
+            quiz_categories.add(quiz_category)
+        is_perfect = total > 0 and score == total
+        is_two_plus = total == 3 and score >= 2
+        if is_perfect:
+            perfect_quizzes += 1
+            if zero_seen:
+                perfect_after_zero = True
+            current_perfect += 1
+        else:
+            current_perfect = 0
+        if score == 0:
+            zero_quiz = True
+            zero_seen = True
+        if is_two_plus:
+            current_two_plus += 1
+        else:
+            current_two_plus = 0
+        perfect_quiz_streak = max(perfect_quiz_streak, current_perfect)
+        two_plus_quiz_streak = max(two_plus_quiz_streak, current_two_plus)
+
+    max_daily_reads = max(daily_reads.values(), default=0)
+    max_daily_quizzes = max(daily_quizzes.values(), default=0)
+    days_all_read_goals = sum(1 for count in daily_reads.values() if count >= 18)
+    days_any_goal = sum(
+        1 for day_key in set(daily_reads) | set(daily_quizzes)
+        if daily_reads.get(day_key, 0) >= 3 or daily_quizzes.get(day_key, 0) >= 1
+    )
+    double_duty_days = sum(
+        1 for day_key in set(daily_reads) | set(daily_quizzes)
+        if daily_reads.get(day_key, 0) >= 18 and daily_quizzes.get(day_key, 0) >= 3
+    )
+    human_index = int(articles >= 100 and len(all_sources) >= 10)
 
     unlocked_count = conn.execute(
         "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ?", (visitor_id,)
     ).fetchone()[0]
+
     return {
-        'articles': articles,
-        'quizzes': quizzes,
-        'perfect_quizzes': perfect_quizzes,
-        'zero_quiz': int(zero_quiz),
-        'categories': categories_read,
-        'foreign_affairs': normalized_categories.get('foreign_affairs', 0),
-        'india': normalized_categories.get('india', 0),
-        'science': normalized_categories.get('science', 0),
-        'technology': normalized_categories.get('technology', 0),
-        'art_culture': normalized_categories.get('art_culture', 0),
-        'oddities': normalized_categories.get('oddities', 0),
-        'sources': sources,
-        'streak': longest_streak,
-        'max_daily_reads': max_daily_reads,
-        'max_daily_quizzes': max(daily_quizzes.values(), default=0),
-        'days_all_read_goals': days_all_read_goals,
-        'double_duty_days': double_duty_days,
-        'days_any_goal': days_any_goal,
-        'night_owl': int(night_owl),
-        'early_bird': int(early_bird),
-        'breaking_read': int(breaking_read),
-        'unlocked_others': unlocked_count,
+        "articles": articles,
+        "quizzes": quizzes,
+        "perfect_quizzes": perfect_quizzes,
+        "zero_quiz": int(zero_quiz),
+        "perfect_after_zero": int(perfect_after_zero),
+        "two_plus_quiz_streak": two_plus_quiz_streak,
+        "perfect_quiz_streak": perfect_quiz_streak,
+        "quiz_categories": len(quiz_categories),
+        "categories": categories_read,
+        "foreign_affairs": category_counts.get("foreign_affairs", 0),
+        "india": category_counts.get("india", 0),
+        "science": category_counts.get("science", 0),
+        "technology": category_counts.get("technology", 0),
+        "art_culture": category_counts.get("art_culture", 0),
+        "oddities": category_counts.get("oddities", 0),
+        "sources": len(all_sources),
+        "max_source_articles": max_source_articles,
+        "category_with_multiple_sources": category_with_multiple_sources,
+        "max_sources_per_category": max_sources_per_category,
+        "max_category_reads": max_category_reads,
+        "categories_10plus": categories_10plus,
+        "streak": longest_streak,
+        "three_read_streak": three_read_streak,
+        "max_daily_reads": max_daily_reads,
+        "max_daily_quizzes": max_daily_quizzes,
+        "max_daily_categories": max_daily_categories,
+        "max_daily_sources": max_daily_sources,
+        "max_daily_oddities": max_daily_oddities,
+        "max_daily_category_reads": max_daily_category_reads,
+        "days_five_categories": days_five_categories,
+        "days_all_categories": days_all_categories,
+        "science_tech_nature_day": science_tech_nature_day,
+        "culture_india_foreign_day": culture_india_foreign_day,
+        "days_all_read_goals": days_all_read_goals,
+        "double_duty_days": double_duty_days,
+        "days_any_goal": days_any_goal,
+        "night_owl": int(night_owl),
+        "early_bird": int(early_bird),
+        "breaking_read": int(breaking_read),
+        "lunch_break": int(lunch_break),
+        "commuter_days": len(commuter_days),
+        "midnight_days": len(midnight_days),
+        "consecutive_weekends": consecutive_weekends,
+        "max_sunday_reads": max_sunday_reads,
+        "max_month_read_days": max_month_read_days,
+        "read_days": read_days,
+        "days_five_reads": days_five_reads,
+        "archive_articles": archive_articles,
+        "week_old_articles": week_old_articles,
+        "breaking_24h": breaking_24h,
+        "reverse_alpha_categories": reverse_alpha_categories,
+        "newsroom_day": newsroom_day,
+        "human_index": human_index,
+        "unlocked_others": unlocked_count,
     }
 
 
 def evaluate_achievements(conn, visitor_id):
     """Unlock earned achievements and award their configured XP exactly once."""
+    # A legacy Final Piece unlock may have been earned against the old 50-sticker
+    # collection. Keep it only if all 99 other achievements are now unlocked.
+    legacy_final_piece = conn.execute(
+        "SELECT 1 FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id = 'the-final-piece'",
+        (visitor_id,),
+    ).fetchone()
+    if legacy_final_piece:
+        other_unlocks = conn.execute(
+            "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> 'the-final-piece'",
+            (visitor_id,),
+        ).fetchone()[0]
+        if other_unlocks < 99:
+            conn.execute(
+                "DELETE FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id = 'the-final-piece'",
+                (visitor_id,),
+            )
+            conn.execute(
+                "DELETE FROM xp_transactions WHERE visitor_id = ? AND reason = 'achievement' AND reference_id = 'the-final-piece'",
+                (visitor_id,),
+            )
     metrics = get_achievement_metrics(conn, visitor_id)
     now = datetime.now(timezone.utc).isoformat()
+    # First unlock every achievement driven directly by reading/quiz metrics.
     for achievement in ACHIEVEMENTS:
         metric = achievement['metric']
-        target = achievement['target']
         if metric == 'unlocked_others':
-            unlocked = conn.execute(
-                "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> ?",
-                (visitor_id, achievement['id']),
-            ).fetchone()[0]
-            earned = unlocked >= target
-        else:
-            earned = metrics.get(metric, 0) >= target
-        if earned:
+            continue
+        if metrics.get(metric, 0) >= achievement['target']:
             cursor = conn.execute(
                 """INSERT OR IGNORE INTO achievement_unlocks
                    (visitor_id, achievement_id, unlocked_at) VALUES (?, ?, ?)""",
@@ -547,6 +738,31 @@ def evaluate_achievements(conn, visitor_id):
                        VALUES (?, ?, 'achievement', ?, ?)""",
                     (visitor_id, achievement['xp'], achievement['id'], now),
                 )
+
+    # Then evaluate collection milestones after the other stickers have been
+    # unlocked. Two passes handle the dependency between The Final Piece and
+    # The Collector's Collector without making readers refresh the page twice.
+    for _ in range(2):
+        for achievement in ACHIEVEMENTS:
+            if achievement['metric'] != 'unlocked_others':
+                continue
+            unlocked_count = conn.execute(
+                "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> ?",
+                (visitor_id, achievement['id']),
+            ).fetchone()[0]
+            if unlocked_count >= achievement['target']:
+                cursor = conn.execute(
+                    """INSERT OR IGNORE INTO achievement_unlocks
+                       (visitor_id, achievement_id, unlocked_at) VALUES (?, ?, ?)""",
+                    (visitor_id, achievement['id'], now),
+                )
+                if cursor.rowcount == 1:
+                    conn.execute(
+                        """INSERT OR IGNORE INTO xp_transactions
+                           (visitor_id, amount, reason, reference_id, created_at)
+                           VALUES (?, ?, 'achievement', ?, ?)""",
+                        (visitor_id, achievement['xp'], achievement['id'], now),
+                    )
 
     unlocked_rows = conn.execute(
         "SELECT achievement_id, unlocked_at FROM achievement_unlocks WHERE visitor_id = ?",
@@ -945,6 +1161,26 @@ ON xp_transactions(visitor_id);
             for column in ("ai_summary", "ai_why_important"):
                 if column not in article_columns:
                     conn.execute(f"ALTER TABLE articles ADD COLUMN {column} TEXT")
+
+        # The Final Piece now represents completing the 100-sticker collection.
+        # Revoke an old unlock if it was earned under the previous 50-sticker threshold.
+        old_final_piece_rows = conn.execute(
+            "SELECT visitor_id FROM achievement_unlocks WHERE achievement_id = 'the-final-piece'"
+        ).fetchall()
+        for row in old_final_piece_rows:
+            other_unlocks = conn.execute(
+                "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> 'the-final-piece'",
+                (row["visitor_id"],),
+            ).fetchone()[0]
+            if other_unlocks < 99:
+                conn.execute(
+                    "DELETE FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id = 'the-final-piece'",
+                    (row["visitor_id"],),
+                )
+                conn.execute(
+                    "DELETE FROM xp_transactions WHERE visitor_id = ? AND reason = 'achievement' AND reference_id = 'the-final-piece'",
+                    (row["visitor_id"],),
+                )
 
         # Keep previously awarded XP aligned with the current reward schedule.
         # This is safe to run at every startup and does not create new transactions.
@@ -1452,7 +1688,7 @@ def profile():
 def achievements():
     with get_db() as conn:
         cards, unlocked_count, total_xp = evaluate_achievements(conn, g.visitor_id)
-    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Secret"]
+    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Time & Timing", "Mastery", "Secret"]
     return render_template(
         "achievements.html",
         achievements=cards,
