@@ -60,6 +60,13 @@ window.addEventListener("pageshow", updateHomeStats);
 </script>
 
 <body>
+{% if not has_newsflash_account %}
+<div class="account-reminder" id="account-reminder">
+    <span>Save your reading progress across devices.</span>
+    <a href="{{ url_for('account', mode='register') }}">CREATE A FREE ACCOUNT <span aria-hidden="true">→</span></a>
+    <button type="button" class="account-reminder-close" aria-label="Dismiss account reminder" onclick="this.parentElement.remove()">×</button>
+</div>
+{% endif %}
 
 <div class="background-dots"></div>
 
@@ -166,6 +173,7 @@ window.addEventListener("pageshow", updateHomeStats);
                 <div class="meta">
                     {{ article.sources }}
                 </div>
+                <span class="article-category">{{ article.category }}</span>
 
                 <h2>
                     {{ article.title }}
@@ -189,6 +197,8 @@ window.addEventListener("pageshow", updateHomeStats);
                 <div class="article-footer">
                     <span class="source-label">GO STRAIGHT TO THE SOURCE</span>
 
+                    <button class="quiz-button" type="button"
+                            data-article-id="{{ article.id }}">TAKE QUIZ</button>
                     <a class="read-button"
                     href="{{ url_for('outbound', article_id=article.id) }}"
                     target="_blank"
@@ -254,6 +264,116 @@ window.addEventListener("focus", updateReadMarkers);
 window.addEventListener("pageshow", updateReadMarkers);
 updateReadMarkers();
 updateHomeStats();
+</script>
+
+
+<div class="quiz-modal" id="quiz-modal" hidden aria-hidden="true">
+    <div class="quiz-backdrop" data-close-quiz></div>
+    <section class="quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+        <button class="quiz-close" type="button" data-close-quiz aria-label="Close quiz">×</button>
+        <p class="quiz-kicker">NEWSFLASH QUICK QUIZ</p>
+        <h2 id="quiz-title">Test what you picked up</h2>
+        <div id="quiz-content"><p>Loading your questions...</p></div>
+    </section>
+</div>
+<script>
+(() => {
+    const modal = document.getElementById("quiz-modal");
+    const content = document.getElementById("quiz-content");
+    const title = document.getElementById("quiz-title");
+    let activeArticle = null;
+    let currentQuiz = null;
+
+    function closeQuiz() {
+        modal.hidden = true;
+        modal.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("quiz-open");
+    }
+    modal.querySelectorAll("[data-close-quiz]").forEach(el => el.addEventListener("click", closeQuiz));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !modal.hidden) closeQuiz(); });
+
+    document.querySelectorAll(".quiz-button").forEach(button => {
+        button.addEventListener("click", async () => {
+            activeArticle = button.dataset.articleId;
+            modal.hidden = false;
+            modal.setAttribute("aria-hidden", "false");
+            document.body.classList.add("quiz-open");
+            content.innerHTML = "<p>Making your quiz...</p>";
+            try {
+                const response = await fetch(`/api/article/${activeArticle}/quiz`, {
+                    method: "POST", headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({action: "start"})
+                });
+                const quiz = await response.json();
+                if (!response.ok) throw new Error(quiz.error || "Quiz unavailable.");
+                currentQuiz = quiz;
+                title.textContent = quiz.title;
+                if (quiz.already_attempted) {
+                    content.innerHTML = `<p>You already completed this quiz.</p><p class="quiz-result">${quiz.previous_score}/${quiz.total}</p>`;
+                    return;
+                }
+                content.innerHTML = quiz.questions.map((q, i) => `
+                    <fieldset class="quiz-question">
+                        <legend>${i + 1}. ${escapeHtml(q.question)}</legend>
+                        ${q.options.map((option, j) => `
+                            <label class="quiz-option">
+                                <input type="radio" name="quiz-${i}" value="${j}">
+                                <span>${escapeHtml(option)}</span>
+                            </label>`).join("")}
+                    </fieldset>`).join("") +
+                    '<button type="button" class="quiz-submit" id="quiz-submit">SUBMIT ANSWERS</button>';
+                document.getElementById("quiz-submit").addEventListener("click", submitQuiz);
+            } catch (error) {
+                content.innerHTML = `<p>${escapeHtml(error.message)}</p>`;
+            }
+        });
+    });
+
+    async function submitQuiz() {
+        const answers = currentQuiz.questions.map((_, i) => {
+            const selected = content.querySelector(`input[name="quiz-${i}"]:checked`);
+            return selected ? Number(selected.value) : -1;
+        });
+        if (answers.some(answer => answer < 0)) {
+            alert("Answer all three questions first!");
+            return;
+        }
+        const button = document.getElementById("quiz-submit");
+        button.disabled = true;
+        try {
+            const response = await fetch(`/api/article/${activeArticle}/quiz`, {
+                method: "POST", headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({action: "submit", answers})
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Could not submit quiz.");
+            content.innerHTML = `<p class="quiz-result">${result.score}/${result.total}</p>
+                <p>${result.xp_awarded ? `You earned ${result.xp_awarded} XP!` : "Quiz completed."}</p>
+                ${result.feedback.map((f, i) => `<div class="quiz-feedback">
+                    <strong>Question ${i + 1}: ${f.correct ? "Correct!" : "Not quite."}</strong>
+                    <p>${escapeHtml(f.explanation)}</p></div>`).join("")}`;
+        } catch (error) {
+            button.disabled = false;
+            alert(error.message);
+        }
+    }
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, ch => ({
+            "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+        }[ch]));
+    }
+})();
+</script>
+
+<script>
+(() => {
+    const key = "NEWSFLASH_ACCOUNT_BANNER_DISMISSED";
+    const banner = document.getElementById("account-reminder");
+    if (!banner) return;
+    if (localStorage.getItem(key) === "1") banner.remove();
+    const close = banner.querySelector(".account-reminder-close");
+    if (close) close.addEventListener("click", () => localStorage.setItem(key, "1"));
+})();
 </script>
 </body>
 </html>

@@ -48,7 +48,10 @@ ARTICLE_SCORE_SCHEMA = {
                     "interest": {"type": "integer", "minimum": 1, "maximum": 10},
                     "novelty": {"type": "integer", "minimum": 1, "maximum": 10},
                     "significance": {"type": "integer", "minimum": 1, "maximum": 10},
-                    "category": {"type": "string"},
+                    "category": {"type": "string", "enum": [
+                        "Nature", "Science", "Technology", "Foreign Affairs",
+                        "India", "Business", "Health", "Art & Culture", "Oddities", "General"
+                    ]},
                     "reason": {"type": "string"},
                     "summary": {"type": "string"},
                     "why_important": {"type": "string"},
@@ -395,6 +398,18 @@ NEWSFLASH values stories that are genuinely interesting, consequential, surprisi
 underreported, useful, or help readers understand the world. Include serious news,
 science, technology, culture, environment, and unusual overlooked stories.
 Do not penalise a story merely because it is from India or a less globally famous outlet.
+Assign exactly one primary category from this controlled list:
+Nature (wildlife, environment, conservation, climate and ecosystems);
+Science (research and scientific discoveries, excluding primarily tech products);
+Technology (AI, computing, gadgets, engineering and digital platforms);
+Foreign Affairs (international relations, diplomacy, conflicts and geopolitics);
+India (Indian domestic politics, society, policy and events);
+Business (companies, markets, jobs, trade and economics);
+Health (medicine, healthcare and public health);
+Art & Culture (art, books, film, music, heritage and cultural events);
+Oddities (genuinely unusual, quirky or unexpected stories that do not fit better elsewhere);
+General (only when none of the above categories reasonably applies).
+Choose the most specific category. Use the exact spelling and capitalisation.
 
 Score interest, novelty and significance as integers from 1 (low) to 10 (high).
 Include exactly one result for every supplied article ID, and do not invent IDs.

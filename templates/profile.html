@@ -19,6 +19,13 @@
     </style>
 </head>
 <body>
+{% if not has_newsflash_account %}
+<div class="account-reminder" id="account-reminder">
+    <span>Save your reading progress across devices.</span>
+    <a href="{{ url_for('account', mode='register') }}">CREATE A FREE ACCOUNT <span aria-hidden="true">→</span></a>
+    <button type="button" class="account-reminder-close" aria-label="Dismiss account reminder" onclick="this.parentElement.remove()">×</button>
+</div>
+{% endif %}
 
 <div class="background-dots"></div>
 
@@ -520,5 +527,15 @@ window.addEventListener("pageshow", () => {
 updateDailyDashboard();
 </script>
 
+<script>
+(() => {
+    const key = "NEWSFLASH_ACCOUNT_BANNER_DISMISSED";
+    const banner = document.getElementById("account-reminder");
+    if (!banner) return;
+    if (localStorage.getItem(key) === "1") banner.remove();
+    const close = banner.querySelector(".account-reminder-close");
+    if (close) close.addEventListener("click", () => localStorage.setItem(key, "1"));
+})();
+</script>
 </body>
 </html>

@@ -2,6 +2,7 @@ import sqlite3
 import secrets
 import os
 import hashlib
+import json
 import requests
 
 from pathlib import Path
@@ -45,6 +46,13 @@ COOKIE_NAME = "newsflash_visitor"
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 XP_PER_ARTICLE = 10
+
+QUIZ_XP = 5
+QUIZ_CATEGORIES = (
+    "Nature", "Science", "Technology", "Foreign Affairs", "India",
+    "Business", "Health", "Art & Culture", "Oddities", "General",
+)
+
 
 # Stage 2: sequential daily goals. Counts are incremental: 3, then 5 more,
 # then 10 more (cumulative thresholds 3, 8, and 18).
@@ -483,7 +491,21 @@ def merge_guest_progress(conn, guest_id, account_visitor_id):
         INSERT OR IGNORE INTO xp_transactions (visitor_id, amount, reason, reference_id, created_at)
         SELECT ?, amount, reason, reference_id, created_at FROM xp_transactions WHERE visitor_id = ?
     """, (account_visitor_id, guest_id))
+    conn.execute("""
+        INSERT OR IGNORE INTO quiz_attempts
+            (visitor_id, article_id, score, total, completed_at)
+        SELECT ?, article_id, score, total, completed_at
+        FROM quiz_attempts WHERE visitor_id = ?
+    """, (account_visitor_id, guest_id))
+    conn.execute("""
+        INSERT INTO quiz_generation_usage (visitor_id, usage_date, count)
+        SELECT ?, usage_date, count FROM quiz_generation_usage WHERE visitor_id = ?
+        ON CONFLICT(visitor_id, usage_date) DO UPDATE
+        SET count = MIN(10, quiz_generation_usage.count + excluded.count)
+    """, (account_visitor_id, guest_id))
 
+    conn.execute("DELETE FROM quiz_attempts WHERE visitor_id = ?", (guest_id,))
+    conn.execute("DELETE FROM quiz_generation_usage WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM article_clicks WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM visitor_articles WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM xp_transactions WHERE visitor_id = ?", (guest_id,))
@@ -553,6 +575,29 @@ def initialise_tracking_database():
             );
             CREATE INDEX IF NOT EXISTS idx_account_tokens_user_purpose
                 ON account_tokens(user_id, purpose);
+
+            CREATE TABLE IF NOT EXISTS article_quizzes (
+                article_id INTEGER PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE,
+                quiz_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS quiz_generation_usage (
+                visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id),
+                usage_date TEXT NOT NULL,
+                count INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(visitor_id, usage_date)
+            );
+
+            CREATE TABLE IF NOT EXISTS quiz_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id),
+                article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+                score INTEGER NOT NULL,
+                total INTEGER NOT NULL,
+                completed_at TEXT NOT NULL,
+                UNIQUE(visitor_id, article_id)
+            );
 
             CREATE TABLE IF NOT EXISTS article_clicks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -661,6 +706,21 @@ ON xp_transactions(visitor_id);
 
 # Ensure tracking tables exist when Gunicorn starts the app.
 initialise_tracking_database()
+
+
+
+@app.context_processor
+def inject_account_state():
+    if getattr(g, "authenticated_user", None):
+        has_account = True
+    else:
+        with get_db() as conn:
+            has_account = conn.execute(
+                "SELECT 1 FROM users WHERE primary_visitor_id = ?",
+                (getattr(g, "visitor_id", ""),),
+            ).fetchone() is not None
+    return {"has_newsflash_account": has_account}
+
 
 # ========================================
 # ANONYMOUS VISITORS
@@ -944,6 +1004,7 @@ def get_articles():
                 a.summary,
                 a.ai_summary,
                 a.ai_why_important,
+                a.ai_category,
                 a.author,
                 a.published_at,
                 a.first_seen_at,
@@ -961,6 +1022,18 @@ def get_articles():
 
     for article in articles:
         article["sources"] = article["sources"] or "Unknown source"
+        raw_category = (article.get("ai_category") or "").strip().casefold()
+        category_aliases = {
+            "nature": "Nature", "environment": "Nature", "wildlife": "Nature",
+            "science": "Science", "technology": "Technology", "tech": "Technology",
+            "world": "Foreign Affairs", "foreign affairs": "Foreign Affairs",
+            "international": "Foreign Affairs", "geopolitics": "Foreign Affairs",
+            "india": "India", "business": "Business", "economy": "Business",
+            "health": "Health", "medicine": "Health", "art": "Art & Culture",
+            "culture": "Art & Culture", "art & culture": "Art & Culture",
+            "oddities": "Oddities", "general": "General",
+        }
+        article["category"] = category_aliases.get(raw_category, "General")
         value = article["published_at"] or article["first_seen_at"]
 
         try:
@@ -1000,6 +1073,7 @@ def index():
         total=total,
         articles_read=articles_read,
         edition_date=edition_date,
+        is_signed_in=bool(g.authenticated_user),
     )
 
 # ========================================
@@ -1185,6 +1259,188 @@ def leaderboard():
         current_rank=current_rank,
         current_in_top=current_in_top,
     )
+
+
+
+# ========================================
+# ARTICLE QUIZZES
+# ========================================
+
+@app.route("/api/article/<int:article_id>/quiz", methods=["POST"])
+def article_quiz(article_id):
+    with get_db() as conn:
+        article = conn.execute(
+            """SELECT id, title, summary, ai_summary, ai_why_important
+               FROM articles WHERE id = ?""",
+            (article_id,),
+        ).fetchone()
+        if article is None:
+            abort(404)
+
+        cached = conn.execute(
+            "SELECT quiz_json FROM article_quizzes WHERE article_id = ?",
+            (article_id,),
+        ).fetchone()
+
+        payload = request.get_json(silent=True) or {}
+        if payload.get("action") == "submit":
+            if not cached:
+                abort(409)
+            quiz = json.loads(cached["quiz_json"])
+            answers = payload.get("answers")
+            if not isinstance(answers, list) or len(answers) != len(quiz["questions"]):
+                abort(400)
+
+            previous = conn.execute(
+                "SELECT score, total FROM quiz_attempts WHERE visitor_id=? AND article_id=?",
+                (g.visitor_id, article_id),
+            ).fetchone()
+            if previous:
+                return {
+                    "already_attempted": True,
+                    "score": previous["score"],
+                    "total": previous["total"],
+                    "xp_awarded": 0,
+                }
+
+            score = 0
+            feedback = []
+            for index, question in enumerate(quiz["questions"]):
+                try:
+                    selected = int(answers[index])
+                except (TypeError, ValueError):
+                    selected = -1
+                correct = int(question["answer"])
+                is_correct = selected == correct
+                score += int(is_correct)
+                feedback.append({
+                    "correct": is_correct,
+                    "correct_answer": correct,
+                    "explanation": question["explanation"],
+                })
+
+            now = datetime.now(timezone.utc).isoformat()
+            conn.execute(
+                """INSERT OR IGNORE INTO quiz_attempts
+                   (visitor_id, article_id, score, total, completed_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (g.visitor_id, article_id, score, len(quiz["questions"]), now),
+            )
+            inserted = conn.execute(
+                "SELECT changes()"
+            ).fetchone()[0] == 1
+            if inserted:
+                conn.execute(
+                    """INSERT OR IGNORE INTO xp_transactions
+                       (visitor_id, amount, reason, reference_id, created_at)
+                       VALUES (?, ?, 'article_quiz', ?, ?)""",
+                    (g.visitor_id, QUIZ_XP, str(article_id), now),
+                )
+            return {
+                "score": score,
+                "total": len(quiz["questions"]),
+                "feedback": feedback,
+                "xp_awarded": QUIZ_XP if inserted else 0,
+            }
+
+        if cached:
+            quiz = json.loads(cached["quiz_json"])
+        else:
+            api_key = os.environ.get("OPENAI_API_KEY")
+            if not api_key:
+                return {"error": "Quizzes are temporarily unavailable."}, 503
+            today_ist = datetime.now(IST).date().isoformat()
+            usage = conn.execute(
+                "SELECT count FROM quiz_generation_usage WHERE visitor_id=? AND usage_date=?",
+                (g.visitor_id, today_ist),
+            ).fetchone()
+            if usage and usage["count"] >= 10:
+                return {"error": "You've reached today's quiz-generation limit. Try again tomorrow."}, 429
+            conn.execute(
+                """INSERT INTO quiz_generation_usage (visitor_id, usage_date, count)
+                   VALUES (?, ?, 1)
+                   ON CONFLICT(visitor_id, usage_date) DO UPDATE SET count=count+1""",
+                (g.visitor_id, today_ist),
+            )
+            client = OpenAI(api_key=api_key)
+            schema = {
+                "type": "object",
+                "properties": {
+                    "questions": {
+                        "type": "array", "minItems": 3, "maxItems": 3,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "question": {"type": "string"},
+                                "options": {
+                                    "type": "array", "minItems": 4, "maxItems": 4,
+                                    "items": {"type": "string"}
+                                },
+                                "answer": {"type": "integer", "minimum": 0, "maximum": 3},
+                                "explanation": {"type": "string"}
+                            },
+                            "required": ["question", "options", "answer", "explanation"],
+                            "additionalProperties": False
+                        }
+                    }
+                },
+                "required": ["questions"],
+                "additionalProperties": False
+            }
+            source_text = (
+                f"Headline: {article['title']}\\n"
+                f"Article summary: {article['ai_summary'] or article['summary'] or ''}\\n"
+                f"Why it matters: {article['ai_why_important'] or ''}"
+            )
+            try:
+                response = client.responses.create(
+                    model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+                    input=(
+                        "Create exactly three clear multiple-choice comprehension questions "
+                        "based only on the supplied article information. Give four plausible "
+                        "options per question and one unambiguously correct answer. Do not invent "
+                        "facts. Explanations must be brief.\n\n" + source_text
+                    ),
+                    text={"format": {
+                        "type": "json_schema",
+                        "name": "article_quiz",
+                        "strict": True,
+                        "schema": schema,
+                    }},
+                    max_output_tokens=1200,
+                )
+                if response.status != "completed" or not response.output_text:
+                    raise RuntimeError("Quiz generation did not return a completed response.")
+                quiz = json.loads(response.output_text)
+                conn.execute(
+                    "INSERT OR IGNORE INTO article_quizzes (article_id, quiz_json, created_at) VALUES (?, ?, ?)",
+                    (article_id, json.dumps(quiz), datetime.now(timezone.utc).isoformat()),
+                )
+                cached = conn.execute(
+                    "SELECT quiz_json FROM article_quizzes WHERE article_id = ?",
+                    (article_id,),
+                ).fetchone()
+                quiz = json.loads(cached["quiz_json"])
+            except Exception:
+                app.logger.exception("Could not generate article quiz for %s", article_id)
+                return {"error": "We couldn't make this quiz right now. Please try again later."}, 503
+
+        previous = conn.execute(
+            "SELECT score, total FROM quiz_attempts WHERE visitor_id=? AND article_id=?",
+            (g.visitor_id, article_id),
+        ).fetchone()
+
+    return {
+        "title": article["title"],
+        "questions": [
+            {"question": q["question"], "options": q["options"]}
+            for q in quiz["questions"]
+        ],
+        "already_attempted": bool(previous),
+        "previous_score": previous["score"] if previous else None,
+        "total": previous["total"] if previous else len(quiz["questions"]),
+    }
+
 
 # ========================================
 # OUTBOUND ARTICLE TRACKING
