@@ -1923,3 +1923,43 @@ button:active,
         transition: none;
     }
 }
+
+/* Impact page — interactive cards and boxes */
+.impact-card,
+.impact-stat,
+.impact-box,
+.impact-item,
+.impact-panel,
+.impact-section,
+.impact-summary,
+.impact-metric {
+    box-shadow: 4px 4px 0 #171717;
+    transition:
+        transform 140ms ease,
+        box-shadow 140ms ease;
+}
+
+.impact-card:hover,
+.impact-stat:hover,
+.impact-box:hover,
+.impact-item:hover,
+.impact-panel:hover,
+.impact-section:hover,
+.impact-summary:hover,
+.impact-metric:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0 #171717;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .impact-card,
+    .impact-stat,
+    .impact-box,
+    .impact-item,
+    .impact-panel,
+    .impact-section,
+    .impact-summary,
+    .impact-metric {
+        transition: none;
+    }
+}
