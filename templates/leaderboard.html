@@ -63,7 +63,7 @@
         </svg>
     </a>
 <a href="/customise" class="nav-button customise-nav-button" aria-label="Customise" title="Customise">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="5"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2 2 0 0 0-2 2c0 .7.36 1.35.94 1.72L12 7.5 3 15v2h18v-2L12 7.5"/></svg>
     </a>
     <a href="/about" class="nav-button" aria-label="About us" title="About us">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
@@ -72,6 +72,7 @@
 
 {% include "partials/streak_badge.html" %}
 {% include "partials/flashes.html" %}
+{% include "partials/floating_daily_goals.html" %}
 
 <main>
     <section class="page-heading">
@@ -228,6 +229,5 @@
     if (close) close.addEventListener("click", () => localStorage.setItem(key, "1"));
 })();
 </script>
-{% include "partials/floating_daily_goals.html" %}
 </body>
 </html>
