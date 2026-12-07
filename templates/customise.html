@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customise · NEWSFLASH</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<div class="background-dots"></div>
+<header class="site-header"><a href="/" class="masthead">NEWSFLASH</a><p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p></header>
+<nav class="main-nav" aria-label="Main navigation">
+<a href="/" class="nav-button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg></a>
+<a href="/profile" class="nav-button" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg></a>
+<a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8"/></svg></a>
+<a href="/achievements" class="nav-button" aria-label="Achievements" title="Achievements"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="6"/><path d="m8 10-2-7 6 3 6-3-2 7"/></svg></a>
+<a href="/customise" class="nav-button active" aria-label="Customise" title="Customise"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></a>
+<a href="/about" class="nav-button" aria-label="About us" title="About us"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></a>
+</nav>
+<main class="customise-page">
+<section class="page-heading"><p class="eyebrow">MAKE IT YOURS</p><h1>Customise NEWSFLASH</h1><p class="subtitle">Your lifetime XP unlocks new ways to stand out. No spending, no losing XP.</p></section>
+<section class="customise-preview-card">
+<p class="eyebrow">YOUR CURRENT LOOK</p>
+<div id="cosmetic-preview" class="cosmetic-preview" data-nameplate="{{ equipped.nameplate_id }}">
+<strong id="preview-name">Your username</strong><span id="preview-icon"></span>
+</div>
+<p><strong>{{ "{:,}".format(xp) }} lifetime XP</strong> · Unlocks are permanent as you earn XP.</p>
+</section>
+{% for key, title, field, options in [
+('nameplates','Leaderboard nameplates','nameplate',catalog.nameplates),
+('name_colors','Profile name colours','name_color',catalog.name_colors),
+('avatars','Profile pictures','avatar',catalog.avatars),
+('profile_icons','Username icons','profile_icon',catalog.profile_icons)
+] %}
+<section class="cosmetic-section">
+<div class="cosmetic-section-heading"><h2>{{ title }}</h2><span>UNLOCKED BY LIFETIME XP</span></div>
+<div class="cosmetic-grid">
+{% for item in options %}
+{% set unlocked = xp >= item.threshold %}
+{% set equipped_id = equipped[field + '_id'] %}
+<article class="cosmetic-item {{ 'is-locked' if not unlocked else '' }} {{ 'is-equipped' if equipped_id == item.id else '' }}">
+{% if key == 'nameplates' %}
+<div class="cosmetic-swatch" style="background:{{ item.background }};color:{{ item.foreground }}">{{ item.name }}</div>
+{% elif key == 'name_colors' %}
+<div class="cosmetic-avatar" style="color:{{ item.color }}">Aa</div>
+{% else %}
+<div class="cosmetic-avatar">{{ item.symbol or '·' }}</div>
+{% endif %}
+<strong>{{ item.name }}</strong>
+<small>{% if unlocked %}{% if equipped_id == item.id %}EQUIPPED{% else %}UNLOCKED{% endif %}{% else %}{{ "{:,}".format(item.threshold) }} XP REQUIRED{% endif %}</small>
+{% if item.description %}<p>{{ item.description }}</p>{% endif %}
+{% if unlocked and equipped_id != item.id %}
+<button type="button" class="cosmetic-equip" data-field="{{ field }}" data-item="{{ item.id }}">EQUIP</button>
+{% elif equipped_id == item.id %}<span class="cosmetic-equipped">✓ EQUIPPED</span>{% endif %}
+</article>
+{% endfor %}
+</div></section>
+{% endfor %}
+</main>
+<footer><p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p></footer>
+<script>
+const preview = document.getElementById('cosmetic-preview');
+document.querySelectorAll('.cosmetic-equip').forEach(button => button.addEventListener('click', async () => {
+ button.disabled = true;
+ try {
+  const response = await fetch('/api/cosmetics/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({field:button.dataset.field,item_id:button.dataset.item})});
+  const result = await response.json();
+  if(!response.ok) throw new Error(result.error || 'Could not equip this item.');
+  location.reload();
+ } catch(error) { alert(error.message); button.disabled=false; }
+}));
+</script>
+</body></html>

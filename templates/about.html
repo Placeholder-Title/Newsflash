@@ -44,9 +44,8 @@
             <path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"></path>
         </svg>
     </a>
-
-    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
-        <svg viewBox="0 0 24 24"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg>
+<a href="/customise" class="nav-button customise-nav-button" aria-label="Customise" title="Customise">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="5"/></svg>
     </a>
     <a href="/about" class="nav-button active" aria-label="About us" title="About us">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
@@ -79,6 +78,13 @@
                 <span>Quizzes, goals and streaks make learning part of the experience.</span>
             </div>
         </div>
+
+        <section class="about-impact-link">
+            <p class="eyebrow">THE DIFFERENCE WE'RE MAKING</p>
+            <h2>Our Impact</h2>
+            <p>See how many stories NEWSFLASH has helped people discover.</p>
+            <a class="about-impact-button" href="{{ url_for('impact') }}">EXPLORE OUR IMPACT <span aria-hidden="true">→</span></a>
+        </section>
 
         <h2>Spread the word!</h2>
         <p>If you like NEWSFLASH, share it with someone who might too.</p>

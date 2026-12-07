@@ -62,15 +62,9 @@
             <path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"></path>
         </svg>
     </a>
-
-    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
-        <svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3.5 20.5h17" />
-            <path d="M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14" />
-            <path d="m5 11.5 5-4 3 2 6-6M16 3.5h3.5V7" />
-        </svg>
+<a href="/customise" class="nav-button customise-nav-button" aria-label="Customise" title="Customise">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="5"/></svg>
     </a>
-
     <a href="/about" class="nav-button" aria-label="About us" title="About us">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
     </a>
@@ -127,9 +121,15 @@
                             {% endif %}
                         </div>
 
+                        <div class="leader-avatar cosmetic-avatar cosmetic-avatar-small avatar-{{ reader.cosmetics.avatar.id }}" title="{{ reader.cosmetics.avatar.name }}">
+                            {{ reader.cosmetics.avatar.symbol }}
+                        </div>
                         <div class="leader-details">
                             <span class="leader-name">
-                                {{ reader.display_name }}
+                                <span class="cosmetic-nameplate nameplate-{{ reader.cosmetics.nameplate.pattern }}" style="--plate-bg: {{ reader.cosmetics.nameplate.background }}; --plate-fg: {{ reader.cosmetics.nameplate.foreground }}; --name-color: {{ reader.cosmetics.name_color }};">
+                                    <span class="cosmetic-username">{{ reader.display_name }}</span>
+                                    {% if reader.cosmetics.profile_icon.symbol %}<span class="cosmetic-profile-icon" aria-label="{{ reader.cosmetics.profile_icon.name }}">{{ reader.cosmetics.profile_icon.symbol }}</span>{% endif %}
+                                </span>
                                 {% if reader.is_verified_account %}
                                     <span class="verified-badge" title="Email verified account">VERIFIED</span>
                                 {% endif %}
@@ -160,9 +160,15 @@
                             <span>{{ current_rank }}</span>
                         </div>
 
+                        <div class="leader-avatar cosmetic-avatar cosmetic-avatar-small avatar-{{ current_cosmetics.avatar.id }}" title="{{ current_cosmetics.avatar.name }}">
+                            {{ current_cosmetics.avatar.symbol }}
+                        </div>
                         <div class="leader-details">
                             <span class="leader-name">
-                                {{ current_name }}
+                                <span class="cosmetic-nameplate nameplate-{{ current_cosmetics.nameplate.pattern }}" style="--plate-bg: {{ current_cosmetics.nameplate.background }}; --plate-fg: {{ current_cosmetics.nameplate.foreground }}; --name-color: {{ current_cosmetics.name_color }};">
+                                    <span class="cosmetic-username">{{ current_name }}</span>
+                                    {% if current_cosmetics.profile_icon.symbol %}<span class="cosmetic-profile-icon" aria-label="{{ current_cosmetics.profile_icon.name }}">{{ current_cosmetics.profile_icon.symbol }}</span>{% endif %}
+                                </span>
                                 {% if current_is_verified %}
                                     <span class="verified-badge" title="Email verified account">[VERIFIED]</span>
                                 {% endif %}

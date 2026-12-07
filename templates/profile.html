@@ -109,16 +109,9 @@
             <path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"></path>
         </svg>
     </a>
-
-
-    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
-        <svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3.5 20.5h17" />
-            <path d="M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14" />
-            <path d="m5 11.5 5-4 3 2 6-6M16 3.5h3.5V7" />
-        </svg>
+<a href="/customise" class="nav-button customise-nav-button" aria-label="Customise" title="Customise">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="5"/></svg>
     </a>
-
     <a href="/about" class="nav-button" aria-label="About us" title="About us">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
     </a>
@@ -135,14 +128,16 @@
     </section>
 
     <section class="profile-card">
-        <div class="profile-avatar">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="8" r="4"></circle>
-                <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
-            </svg>
+        <div class="profile-avatar cosmetic-avatar avatar-{{ cosmetics.avatar.id }}" title="{{ cosmetics.avatar.name }}">
+            {{ cosmetics.avatar.symbol }}
         </div>
 
-        <h2>{{ display_name }}</h2>
+        <h2 class="profile-cosmetic-name">
+            <span class="cosmetic-nameplate nameplate-{{ cosmetics.nameplate.pattern }}" style="--plate-bg: {{ cosmetics.nameplate.background }}; --plate-fg: {{ cosmetics.nameplate.foreground }}; --name-color: {{ cosmetics.name_color }};">
+                <span class="cosmetic-username">{{ display_name }}</span>
+                {% if cosmetics.profile_icon.symbol %}<span class="cosmetic-profile-icon" aria-label="{{ cosmetics.profile_icon.name }}">{{ cosmetics.profile_icon.symbol }}</span>{% endif %}
+            </span>
+        </h2>
         <p class="profile-note">
             Your very own automatically assigned username.
         </p>
@@ -278,36 +273,7 @@
             </div>
         </div>
     </section>
-
-    <section class="reading-calendar" aria-labelledby="calendar-heading">
-        <div class="calendar-heading">
-            <div>
-                <p class="eyebrow">YOUR READING HISTORY</p>
-                <h2 id="calendar-heading">The reading calendar</h2>
-            </div>
-            <div class="calendar-controls">
-                <button type="button" id="calendar-prev" class="calendar-arrow" aria-label="Previous month">←</button>
-                <strong id="calendar-month">Loading...</strong>
-                <button type="button" id="calendar-next" class="calendar-arrow" aria-label="Next month">→</button>
-            </div>
-        </div>
-
-        <div class="calendar-legend">
-            <span><i class="legend-dot legend-read"></i> Read articles</span>
-            <span><i class="legend-dot legend-goal"></i> 3+ articles</span>
-            <span><i class="legend-dot legend-perfect"></i> All goals</span>
-        </div>
-        <div class="calendar-grid calendar-weekdays" aria-hidden="true">
-            <span>MON</span><span>TUE</span><span>WED</span><span>THU</span>
-            <span>FRI</span><span>SAT</span><span>SUN</span>
-        </div>
-        <div class="calendar-grid" id="reading-calendar-grid" aria-live="polite">
-            <p class="daily-loading">Loading your calendar...</p>
-        </div>
-        <p class="calendar-note">A day counts towards your streak when you read at least 3 unique articles.</p>
-    </section>
-
-    <footer>
+<footer>
         <p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p>
         <p>Stories belong to their respective publishers. Go read them!</p>
     </footer>
@@ -359,8 +325,6 @@ async function updateProfileStats() {
 
 async function updateDailyDashboard(monthOverride = null) {
     const goalsContainer = document.getElementById("daily-goals");
-    const calendarGrid = document.getElementById("reading-calendar-grid");
-    const monthLabel = document.getElementById("calendar-month");
 
     try {
         const query = monthOverride ? `?month=${encodeURIComponent(monthOverride)}` : "";
@@ -508,52 +472,9 @@ async function updateDailyDashboard(monthOverride = null) {
             quizGoalsContainer.append(card);
         });
 
-        const calendar = data.calendar;
-        const [year, month] = calendar.month.split("-").map(Number);
-        const monthDate = new Date(year, month - 1, 1);
-        monthLabel.textContent = monthDate.toLocaleDateString("en-IN", {
-            month: "long", year: "numeric"
-        });
-
-        calendarGrid.replaceChildren();
-        const mondayFirstOffset = (monthDate.getDay() + 6) % 7;
-        for (let i = 0; i < mondayFirstOffset; i++) {
-            const blank = document.createElement("span");
-            blank.className = "calendar-day calendar-empty";
-            blank.setAttribute("aria-hidden", "true");
-            calendarGrid.append(blank);
-        }
-
-        calendar.days.forEach((day) => {
-            const cell = document.createElement("div");
-            let level = "calendar-no-reads";
-            if (day.articles_read > 0) level = "calendar-read";
-            if (day.goal_completed) level = "calendar-goal";
-            if (day.all_goals_completed) level = "calendar-perfect";
-            cell.className = `calendar-day ${level}${day.is_today ? " calendar-today" : ""}`;
-
-            const number = document.createElement("span");
-            number.className = "calendar-day-number";
-            number.textContent = String(Number(day.date.slice(-2)));
-            const count = document.createElement("small");
-            count.textContent = day.articles_read ? String(day.articles_read) : "";
-            cell.append(number, count);
-            cell.title = `${day.date}: ${day.articles_read} unique articles${day.all_goals_completed ? ", all goals completed" : day.goal_completed ? ", daily streak goal completed" : ""}`;
-            cell.setAttribute("aria-label", cell.title);
-            calendarGrid.append(cell);
-        });
-
-        const previous = document.getElementById("calendar-prev");
-        const next = document.getElementById("calendar-next");
-        previous.disabled = calendar.month <= "2026-01";
-        const currentMonth = data.today.slice(0, 7);
-        next.disabled = calendar.month >= currentMonth;
-        previous.dataset.month = shiftCalendarMonth(calendar.month, -1);
-        next.dataset.month = shiftCalendarMonth(calendar.month, 1);
     } catch (error) {
         console.error("Could not update daily dashboard:", error);
         goalsContainer.textContent = "Your daily goals could not be loaded. Please refresh the page.";
-        calendarGrid.textContent = "Your reading calendar could not be loaded.";
     }
 }
 
@@ -578,17 +499,6 @@ async function claimDailyReward(goalKey, button) {
     }
 }
 
-function shiftCalendarMonth(monthString, amount) {
-    const [year, month] = monthString.split("-").map(Number);
-    const shifted = new Date(year, month - 1 + amount, 1);
-    return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}`;
-}
-
-document.getElementById("calendar-prev").addEventListener("click", (event) => {
-    updateDailyDashboard(event.currentTarget.dataset.month);
-});
-document.getElementById("calendar-next").addEventListener("click", (event) => {
-    updateDailyDashboard(event.currentTarget.dataset.month);
 });
 
 // TEMPORARY LEVEL TESTER — remove when finished.

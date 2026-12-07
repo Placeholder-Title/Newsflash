@@ -1005,6 +1005,15 @@ def initialise_tracking_database():
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS visitor_cosmetics (
+                visitor_id TEXT PRIMARY KEY REFERENCES visitors(visitor_id) ON DELETE CASCADE,
+                nameplate_id TEXT NOT NULL DEFAULT 'classic-gold',
+                name_color_id TEXT NOT NULL DEFAULT 'gold',
+                avatar_id TEXT NOT NULL DEFAULT 'default',
+                profile_icon_id TEXT NOT NULL DEFAULT 'none',
+                updated_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -1642,6 +1651,130 @@ def impact():
 # PROFILE PAGE
 # ========================================
 
+# ========================================
+# COSMETIC CUSTOMISATION
+# ========================================
+
+COSMETICS = {
+    "nameplates": [
+        {"id": "classic-gold", "name": "Classic Gold", "description": "The original NEWSFLASH look.", "threshold": 0, "background": "#F8D982", "foreground": "#171717", "pattern": "solid"},
+        {"id": "sky-halftone", "name": "Sky Halftone", "description": "A cool blue comic-book pattern.", "threshold": 150, "background": "#B9D9F2", "foreground": "#173B59", "pattern": "dots"},
+        {"id": "berry-burst", "name": "Berry Burst", "description": "A punchy pastel burst.", "threshold": 400, "background": "#E9B7D0", "foreground": "#51223D", "pattern": "burst"},
+        {"id": "mint-newsprint", "name": "Mint Newsprint", "description": "A fresh printed-paper look.", "threshold": 800, "background": "#BFE3CF", "foreground": "#183D2C", "pattern": "dots"},
+        {"id": "midnight-royal", "name": "Midnight Royal", "description": "A dark plate with golden lettering.", "threshold": 1500, "background": "#29243D", "foreground": "#F8D982", "pattern": "solid"},
+        {"id": "legendary-comic", "name": "Legendary Comic", "description": "A bold comic-book finish.", "threshold": 3000, "background": "#F2A65A", "foreground": "#25180D", "pattern": "burst"},
+    ],
+    "name_colors": [
+        {"id": "gold", "name": "Newsflash Gold", "threshold": 0, "color": "#F8D982"},
+        {"id": "ocean", "name": "Ocean Blue", "threshold": 150, "color": "#397BA8"},
+        {"id": "lavender", "name": "Lavender", "threshold": 350, "color": "#8060A8"},
+        {"id": "coral", "name": "Coral", "threshold": 600, "color": "#C65C49"},
+        {"id": "emerald", "name": "Emerald", "threshold": 1000, "color": "#287A58"},
+        {"id": "ruby", "name": "Ruby", "threshold": 1800, "color": "#A52F4D"},
+    ],
+    "avatars": [
+        {"id": "default", "name": "Reader", "threshold": 0, "symbol": "R"},
+        {"id": "globe", "name": "World Explorer", "threshold": 300, "symbol": "◎"},
+        {"id": "detective", "name": "Story Detective", "threshold": 700, "symbol": "⌕"},
+        {"id": "scholar", "name": "Scholar", "threshold": 1200, "symbol": "✦"},
+        {"id": "legend", "name": "Legend", "threshold": 2500, "symbol": "★"},
+    ],
+    "profile_icons": [
+        {"id": "none", "name": "No icon", "threshold": 0, "symbol": ""},
+        {"id": "spark", "name": "Spark", "threshold": 200, "symbol": "✦"},
+        {"id": "flame", "name": "Flame", "threshold": 500, "symbol": "♨"},
+        {"id": "crown", "name": "Crown", "threshold": 1000, "symbol": "♛"},
+        {"id": "star", "name": "Star", "threshold": 2000, "symbol": "★"},
+    ],
+}
+
+
+def get_cosmetic_state(conn, visitor_id):
+    total_xp = conn.execute(
+        "SELECT COALESCE(SUM(amount), 0) FROM xp_transactions WHERE visitor_id = ?",
+        (visitor_id,),
+    ).fetchone()[0]
+    conn.execute(
+        """INSERT OR IGNORE INTO visitor_cosmetics
+           (visitor_id, updated_at) VALUES (?, ?)""",
+        (visitor_id, datetime.now(timezone.utc).isoformat()),
+    )
+    equipped = dict(conn.execute(
+        "SELECT nameplate_id, name_color_id, avatar_id, profile_icon_id "
+        "FROM visitor_cosmetics WHERE visitor_id = ?", (visitor_id,)
+    ).fetchone())
+    return {"xp": total_xp, "equipped": equipped, "catalog": COSMETICS}
+
+
+
+
+def cosmetic_display_from_ids(row):
+    lookup = {
+        key: {item["id"]: item for item in items}
+        for key, items in COSMETICS.items()
+    }
+    nameplate = lookup["nameplates"].get(row.get("nameplate_id"), lookup["nameplates"]["classic-gold"])
+    name_color = lookup["name_colors"].get(row.get("name_color_id"), lookup["name_colors"]["gold"])
+    avatar = lookup["avatars"].get(row.get("avatar_id"), lookup["avatars"]["default"])
+    profile_icon = lookup["profile_icons"].get(row.get("profile_icon_id"), lookup["profile_icons"]["none"])
+    return {"nameplate": nameplate, "name_color": name_color["color"],
+            "avatar": avatar, "profile_icon": profile_icon}
+
+
+def get_cosmetic_display(conn, visitor_id):
+    """Return the equipped cosmetic presentation for a visitor."""
+    state = get_cosmetic_state(conn, visitor_id)
+    equipped = state["equipped"]
+    lookup = {
+        key: {item["id"]: item for item in items}
+        for key, items in COSMETICS.items()
+    }
+    nameplate = lookup["nameplates"].get(equipped["nameplate_id"], lookup["nameplates"]["classic-gold"])
+    name_color = lookup["name_colors"].get(equipped["name_color_id"], lookup["name_colors"]["gold"])
+    avatar = lookup["avatars"].get(equipped["avatar_id"], lookup["avatars"]["default"])
+    profile_icon = lookup["profile_icons"].get(equipped["profile_icon_id"], lookup["profile_icons"]["none"])
+    return {
+        "nameplate": nameplate,
+        "name_color": name_color["color"],
+        "avatar": avatar,
+        "profile_icon": profile_icon,
+    }
+
+@app.route("/customise")
+def customise():
+    with get_db() as conn:
+        state = get_cosmetic_state(conn, g.visitor_id)
+    return render_template("customise.html", **state)
+
+
+@app.route("/api/cosmetics/equip", methods=["POST"])
+def equip_cosmetic():
+    payload = request.get_json(silent=True) or {}
+    field = payload.get("field")
+    item_id = payload.get("item_id")
+    field_map = {
+        "nameplate": ("nameplate_id", "nameplates"),
+        "name_color": ("name_color_id", "name_colors"),
+        "avatar": ("avatar_id", "avatars"),
+        "profile_icon": ("profile_icon_id", "profile_icons"),
+    }
+    if field not in field_map:
+        return {"error": "Unknown cosmetic type."}, 400
+    column, category = field_map[field]
+    item = next((item for item in COSMETICS[category] if item["id"] == item_id), None)
+    if not item:
+        return {"error": "Unknown cosmetic."}, 404
+    with get_db() as conn:
+        state = get_cosmetic_state(conn, g.visitor_id)
+        if state["xp"] < item["threshold"]:
+            return {"error": f"Unlock this at {item['threshold']:,} lifetime XP."}, 403
+        conn.execute(
+            f"UPDATE visitor_cosmetics SET {column} = ?, updated_at = ? WHERE visitor_id = ?",
+            (item_id, datetime.now(timezone.utc).isoformat(), g.visitor_id),
+        )
+    return {"ok": True, "equipped": item_id}
+
+
 @app.route("/profile")
 def profile():
     with get_db() as conn:
@@ -1672,6 +1805,15 @@ def profile():
             """,
             (g.visitor_id,),
         ).fetchone()[0]
+        cosmetic_row = conn.execute(
+            """SELECT COALESCE(nameplate_id, 'classic-gold') AS nameplate_id,
+                      COALESCE(name_color_id, 'gold') AS name_color_id,
+                      COALESCE(avatar_id, 'default') AS avatar_id,
+                      COALESCE(profile_icon_id, 'none') AS profile_icon_id
+               FROM visitor_cosmetics WHERE visitor_id = ?""",
+            (g.visitor_id,),
+        ).fetchone()
+        cosmetics = cosmetic_display_from_ids(dict(cosmetic_row) if cosmetic_row else {})
 
     level_info = get_level_info(total_xp)
 
@@ -1680,6 +1822,7 @@ def profile():
         articles_read=articles_read,
         display_name=display_name,
         total_xp=total_xp,
+        cosmetics=cosmetics,
         **level_info,
     )
 
@@ -1714,12 +1857,18 @@ def leaderboard():
                 v.display_name,
                 SUM(x.amount) AS total_xp,
                 CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
-                     THEN 1 ELSE 0 END AS is_verified_account
+                     THEN 1 ELSE 0 END AS is_verified_account,
+                COALESCE(vc.nameplate_id, 'classic-gold') AS nameplate_id,
+                COALESCE(vc.name_color_id, 'gold') AS name_color_id,
+                COALESCE(vc.avatar_id, 'default') AS avatar_id,
+                COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM visitors v
             JOIN xp_transactions x
                 ON x.visitor_id = v.visitor_id
             LEFT JOIN users u
                 ON u.primary_visitor_id = v.visitor_id
+            LEFT JOIN visitor_cosmetics vc
+                ON vc.visitor_id = v.visitor_id
             GROUP BY v.visitor_id
             HAVING SUM(x.amount) > 0
             ORDER BY total_xp DESC, v.display_name ASC
@@ -1733,12 +1882,18 @@ def leaderboard():
                 v.display_name,
                 COALESCE(SUM(x.amount), 0) AS total_xp,
                 CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
-                     THEN 1 ELSE 0 END AS is_verified_account
+                     THEN 1 ELSE 0 END AS is_verified_account,
+                COALESCE(vc.nameplate_id, 'classic-gold') AS nameplate_id,
+                COALESCE(vc.name_color_id, 'gold') AS name_color_id,
+                COALESCE(vc.avatar_id, 'default') AS avatar_id,
+                COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM visitors v
             LEFT JOIN xp_transactions x
                 ON x.visitor_id = v.visitor_id
             LEFT JOIN users u
                 ON u.primary_visitor_id = v.visitor_id
+            LEFT JOIN visitor_cosmetics vc
+                ON vc.visitor_id = v.visitor_id
             WHERE v.visitor_id = ?
             GROUP BY v.visitor_id
             """,
@@ -1774,6 +1929,7 @@ def leaderboard():
 
         leader = dict(row)
         leader["rank"] = current_rank_position
+        leader["cosmetics"] = cosmetic_display_from_ids(leader)
         leader.update(get_level_info(leader["total_xp"]))
         leader["is_current"] = (
             leader["visitor_id"] == g.visitor_id
@@ -1792,6 +1948,7 @@ def leaderboard():
         current_xp=current_xp,
         current_rank=current_rank,
         current_in_top=current_in_top,
+        current_cosmetics=cosmetic_display_from_ids(dict(current)),
     )
 
 
