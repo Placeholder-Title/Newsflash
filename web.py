@@ -4,6 +4,7 @@ import os
 import hashlib
 import json
 import requests
+from openai import OpenAI
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
