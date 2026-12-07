@@ -86,7 +86,7 @@ document.querySelectorAll('.cosmetic-equip').forEach(button => button.addEventLi
         preview.style.setProperty('--row-bg', button.dataset.background);
         preview.style.setProperty('--row-fg', button.dataset.foreground);
         preview.style.setProperty('--row-pattern', button.dataset.pattern);
-        preview.classList.remove('nameplate-solid','nameplate-dots','nameplate-burst','nameplate-stripes','nameplate-grid','nameplate-legend','nameplate-halftone','nameplate-checker','nameplate-waves','nameplate-starfield','nameplate-crosshatch','nameplate-circuit','nameplate-zigzag','nameplate-comic','nameplate-prism','nameplate-diamonds','nameplate-artdeco','nameplate-confetti');
+        preview.classList.remove('nameplate-solid','nameplate-dots','nameplate-burst','nameplate-stripes','nameplate-grid','nameplate-legend','nameplate-halftone','nameplate-checker','nameplate-waves','nameplate-starfield','nameplate-crosshatch','nameplate-circuit','nameplate-zigzag','nameplate-comic','nameplate-prism','nameplate-diamonds','nameplate-artdeco','nameplate-confetti','nameplate-speckles','nameplate-sunburst','nameplate-tape','nameplate-honeycomb');
         preview.classList.add('nameplate-' + button.dataset.pattern);
         preview.dataset.nameplate = button.dataset.item;
 
