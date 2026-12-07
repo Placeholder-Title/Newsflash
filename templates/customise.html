@@ -58,7 +58,7 @@
 {% set unlocked = xp >= item.threshold %}
 {% set equipped_id = equipped.nameplate_id %}
 <article class="cosmetic-item {{ 'is-locked' if not unlocked else '' }} {{ 'is-equipped' if equipped_id == item.id else '' }}">
-<div class="cosmetic-swatch" style="background:{{ item.background }};color:{{ item.foreground }}">{{ item.name }}</div>
+<div class="cosmetic-swatch nameplate-{{ item.pattern }}" style="background-color:{{ item.background }};color:{{ item.foreground }}">{{ item.name }}</div>
 <strong>{{ item.name }}</strong>
 <small>{% if unlocked %}{% if equipped_id == item.id %}EQUIPPED{% else %}UNLOCKED{% endif %}{% else %}{{ "{:,}".format(item.threshold) }} XP REQUIRED{% endif %}</small>
 {% if item.description %}<p>{{ item.description }}</p>{% endif %}
@@ -86,7 +86,7 @@ document.querySelectorAll('.cosmetic-equip').forEach(button => button.addEventLi
         preview.style.setProperty('--row-bg', button.dataset.background);
         preview.style.setProperty('--row-fg', button.dataset.foreground);
         preview.style.setProperty('--row-pattern', button.dataset.pattern);
-        preview.classList.remove('nameplate-solid','nameplate-dots','nameplate-burst','nameplate-stripes','nameplate-grid','nameplate-legend');
+        preview.classList.remove('nameplate-solid','nameplate-dots','nameplate-burst','nameplate-stripes','nameplate-grid','nameplate-legend','nameplate-halftone','nameplate-checker','nameplate-waves','nameplate-starfield','nameplate-crosshatch','nameplate-circuit','nameplate-zigzag','nameplate-comic','nameplate-prism','nameplate-diamonds','nameplate-artdeco','nameplate-confetti');
         preview.classList.add('nameplate-' + button.dataset.pattern);
         preview.dataset.nameplate = button.dataset.item;
 
