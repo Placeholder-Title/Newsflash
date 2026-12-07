@@ -1656,35 +1656,35 @@ def impact():
 # ========================================
 
 COSMETICS = {
-    "nameplates": [
-        {"id": "classic-gold", "name": "Classic Gold", "description": "The original NEWSFLASH look.", "threshold": 0, "background": "#F8D982", "foreground": "#171717", "pattern": "solid"},
-        {"id": "sky-halftone", "name": "Sky Halftone", "description": "A cool blue comic-book pattern.", "threshold": 150, "background": "#B9D9F2", "foreground": "#173B59", "pattern": "dots"},
-        {"id": "berry-burst", "name": "Berry Burst", "description": "A punchy pastel burst.", "threshold": 400, "background": "#E9B7D0", "foreground": "#51223D", "pattern": "burst"},
-        {"id": "mint-newsprint", "name": "Mint Newsprint", "description": "A fresh printed-paper look.", "threshold": 800, "background": "#BFE3CF", "foreground": "#183D2C", "pattern": "dots"},
-        {"id": "midnight-royal", "name": "Midnight Royal", "description": "A dark plate with golden lettering.", "threshold": 1500, "background": "#29243D", "foreground": "#F8D982", "pattern": "solid"},
-        {"id": "legendary-comic", "name": "Legendary Comic", "description": "A bold comic-book finish.", "threshold": 3000, "background": "#F2A65A", "foreground": "#25180D", "pattern": "burst"},
-    ],
-    "name_colors": [
-        {"id": "gold", "name": "Newsflash Gold", "threshold": 0, "color": "#F8D982"},
-        {"id": "ocean", "name": "Ocean Blue", "threshold": 150, "color": "#397BA8"},
-        {"id": "lavender", "name": "Lavender", "threshold": 350, "color": "#8060A8"},
-        {"id": "coral", "name": "Coral", "threshold": 600, "color": "#C65C49"},
-        {"id": "emerald", "name": "Emerald", "threshold": 1000, "color": "#287A58"},
-        {"id": "ruby", "name": "Ruby", "threshold": 1800, "color": "#A52F4D"},
-    ],
-    "avatars": [
-        {"id": "default", "name": "Reader", "threshold": 0, "symbol": "R"},
-        {"id": "globe", "name": "World Explorer", "threshold": 300, "symbol": "◎"},
-        {"id": "detective", "name": "Story Detective", "threshold": 700, "symbol": "⌕"},
-        {"id": "scholar", "name": "Scholar", "threshold": 1200, "symbol": "✦"},
-        {"id": "legend", "name": "Legend", "threshold": 2500, "symbol": "★"},
-    ],
-    "profile_icons": [
-        {"id": "none", "name": "No icon", "threshold": 0, "symbol": ""},
-        {"id": "spark", "name": "Spark", "threshold": 200, "symbol": "✦"},
-        {"id": "flame", "name": "Flame", "threshold": 500, "symbol": "♨"},
-        {"id": "crown", "name": "Crown", "threshold": 1000, "symbol": "♛"},
-        {"id": "star", "name": "Star", "threshold": 2000, "symbol": "★"},
+    'nameplates': [
+        {"id": "classic-newsprint", "name": "Classic Newsprint", "description": "A full-row leaderboard design.", "threshold": 0, "background": "#F8D982", "foreground": "#171717", "pattern": "solid"},
+        {"id": "skyline", "name": "Skyline", "description": "A full-row leaderboard design.", "threshold": 100, "background": "#B9D9F2", "foreground": "#173B59", "pattern": "dots"},
+        {"id": "berry-comic", "name": "Berry Comic", "description": "A full-row leaderboard design.", "threshold": 200, "background": "#E9B7D0", "foreground": "#51223D", "pattern": "burst"},
+        {"id": "mint-edition", "name": "Mint Edition", "description": "A full-row leaderboard design.", "threshold": 300, "background": "#BFE3CF", "foreground": "#183D2C", "pattern": "dots"},
+        {"id": "sunset-bulletin", "name": "Sunset Bulletin", "description": "A full-row leaderboard design.", "threshold": 450, "background": "#F2A65A", "foreground": "#25180D", "pattern": "burst"},
+        {"id": "lavender-press", "name": "Lavender Press", "description": "A full-row leaderboard design.", "threshold": 600, "background": "#D8C8F0", "foreground": "#382653", "pattern": "solid"},
+        {"id": "ocean-current", "name": "Ocean Current", "description": "A full-row leaderboard design.", "threshold": 750, "background": "#287A9B", "foreground": "#FFFFFF", "pattern": "solid"},
+        {"id": "cherry-headline", "name": "Cherry Headline", "description": "A full-row leaderboard design.", "threshold": 900, "background": "#C65C65", "foreground": "#FFFFFF", "pattern": "dots"},
+        {"id": "lemon-drop", "name": "Lemon Drop", "description": "A full-row leaderboard design.", "threshold": 1100, "background": "#F4E77B", "foreground": "#29230A", "pattern": "dots"},
+        {"id": "midnight-edition", "name": "Midnight Edition", "description": "A full-row leaderboard design.", "threshold": 1300, "background": "#29243D", "foreground": "#F8D982", "pattern": "solid"},
+        {"id": "candy-stripe", "name": "Candy Stripe", "description": "A full-row leaderboard design.", "threshold": 1500, "background": "#F5B8A8", "foreground": "#572B2B", "pattern": "stripes"},
+        {"id": "forest-report", "name": "Forest Report", "description": "A full-row leaderboard design.", "threshold": 1750, "background": "#315D48", "foreground": "#F0F5D8", "pattern": "solid"},
+        {"id": "arctic-flash", "name": "Arctic Flash", "description": "A full-row leaderboard design.", "threshold": 2000, "background": "#D9F0F4", "foreground": "#164B58", "pattern": "dots"},
+        {"id": "neon-pulse", "name": "Neon Pulse", "description": "A full-row leaderboard design.", "threshold": 2250, "background": "#25243F", "foreground": "#A9F5D0", "pattern": "grid"},
+        {"id": "royal-purple", "name": "Royal Purple", "description": "A full-row leaderboard design.", "threshold": 2500, "background": "#62418B", "foreground": "#FFFFFF", "pattern": "burst"},
+        {"id": "coral-reef", "name": "Coral Reef", "description": "A full-row leaderboard design.", "threshold": 3000, "background": "#FF9D8A", "foreground": "#3D2020", "pattern": "dots"},
+        {"id": "cobalt-wire", "name": "Cobalt Wire", "description": "A full-row leaderboard design.", "threshold": 3500, "background": "#2454A4", "foreground": "#FFFFFF", "pattern": "solid"},
+        {"id": "peach-paper", "name": "Peach Paper", "description": "A full-row leaderboard design.", "threshold": 4000, "background": "#F6C6A8", "foreground": "#482A1B", "pattern": "stripes"},
+        {"id": "mono-ink", "name": "Mono Ink", "description": "A full-row leaderboard design.", "threshold": 5000, "background": "#252525", "foreground": "#FFFFFF", "pattern": "grid"},
+        {"id": "tropical-edition", "name": "Tropical Edition", "description": "A full-row leaderboard design.", "threshold": 6000, "background": "#77C9B0", "foreground": "#123E36", "pattern": "dots"},
+        {"id": "electric-violet", "name": "Electric Violet", "description": "A full-row leaderboard design.", "threshold": 7500, "background": "#A78BFA", "foreground": "#24133F", "pattern": "burst"},
+        {"id": "red-alert", "name": "Red Alert", "description": "A full-row leaderboard design.", "threshold": 9000, "background": "#A83232", "foreground": "#FFFFFF", "pattern": "stripes"},
+        {"id": "gold-leaf", "name": "Gold Leaf", "description": "A full-row leaderboard design.", "threshold": 10000, "background": "#D6A93A", "foreground": "#241A08", "pattern": "dots"},
+        {"id": "deep-space", "name": "Deep Space", "description": "A full-row leaderboard design.", "threshold": 12500, "background": "#182B49", "foreground": "#CDEBFF", "pattern": "grid"},
+        {"id": "rose-gold", "name": "Rose Gold", "description": "A full-row leaderboard design.", "threshold": 15000, "background": "#DDA5A0", "foreground": "#3B2024", "pattern": "solid"},
+        {"id": "prism-pop", "name": "Prism Pop", "description": "A full-row leaderboard design.", "threshold": 17500, "background": "#B7A7E8", "foreground": "#241B3D", "pattern": "burst"},
+        {"id": "black-tie", "name": "Black Tie", "description": "A full-row leaderboard design.", "threshold": 20000, "background": "#101820", "foreground": "#F7E7B4", "pattern": "stripes"},
+        {"id": "legendary-front-page", "name": "Legendary Front Page", "description": "A full-row leaderboard design.", "threshold": 25000, "background": "#F7D36B", "foreground": "#171717", "pattern": "legend"},
     ],
 }
 
@@ -1700,50 +1700,36 @@ def get_cosmetic_state(conn, visitor_id):
         (visitor_id, datetime.now(timezone.utc).isoformat()),
     )
     equipped = dict(conn.execute(
-        "SELECT nameplate_id, name_color_id, avatar_id, profile_icon_id "
-        "FROM visitor_cosmetics WHERE visitor_id = ?", (visitor_id,)
+        "SELECT nameplate_id FROM visitor_cosmetics WHERE visitor_id = ?", (visitor_id,)
     ).fetchone())
+    # Migrate the former default nameplate ID to the new expanded catalogue.
+    if equipped["nameplate_id"] == "classic-gold":
+        equipped["nameplate_id"] = "classic-newsprint"
+        conn.execute(
+            "UPDATE visitor_cosmetics SET nameplate_id = ? WHERE visitor_id = ?",
+            ("classic-newsprint", visitor_id),
+        )
     return {"xp": total_xp, "equipped": equipped, "catalog": COSMETICS}
 
 
 
 
 def cosmetic_display_from_ids(row):
-    lookup = {
-        key: {item["id"]: item for item in items}
-        for key, items in COSMETICS.items()
-    }
-    nameplate = lookup["nameplates"].get(row.get("nameplate_id"), lookup["nameplates"]["classic-gold"])
-    name_color = lookup["name_colors"].get(row.get("name_color_id"), lookup["name_colors"]["gold"])
-    avatar = lookup["avatars"].get(row.get("avatar_id"), lookup["avatars"]["default"])
-    profile_icon = lookup["profile_icons"].get(row.get("profile_icon_id"), lookup["profile_icons"]["none"])
-    return {"nameplate": nameplate, "name_color": name_color["color"],
-            "avatar": avatar, "profile_icon": profile_icon}
+    nameplates = {item["id"]: item for item in COSMETICS["nameplates"]}
+    nameplate = nameplates.get(row.get("nameplate_id"), nameplates["classic-newsprint"])
+    return {"nameplate": nameplate}
 
-
-def get_cosmetic_display(conn, visitor_id):
-    """Return the equipped cosmetic presentation for a visitor."""
-    state = get_cosmetic_state(conn, visitor_id)
-    equipped = state["equipped"]
-    lookup = {
-        key: {item["id"]: item for item in items}
-        for key, items in COSMETICS.items()
-    }
-    nameplate = lookup["nameplates"].get(equipped["nameplate_id"], lookup["nameplates"]["classic-gold"])
-    name_color = lookup["name_colors"].get(equipped["name_color_id"], lookup["name_colors"]["gold"])
-    avatar = lookup["avatars"].get(equipped["avatar_id"], lookup["avatars"]["default"])
-    profile_icon = lookup["profile_icons"].get(equipped["profile_icon_id"], lookup["profile_icons"]["none"])
-    return {
-        "nameplate": nameplate,
-        "name_color": name_color["color"],
-        "avatar": avatar,
-        "profile_icon": profile_icon,
-    }
 
 @app.route("/customise")
 def customise():
     with get_db() as conn:
         state = get_cosmetic_state(conn, g.visitor_id)
+        visitor = conn.execute(
+            "SELECT display_name FROM visitors WHERE visitor_id = ?",
+            (g.visitor_id,),
+        ).fetchone()
+    state["display_name"] = visitor["display_name"] if visitor else "Your username"
+    state["cosmetics"] = cosmetic_display_from_ids(state["equipped"])
     return render_template("customise.html", **state)
 
 
@@ -1754,9 +1740,6 @@ def equip_cosmetic():
     item_id = payload.get("item_id")
     field_map = {
         "nameplate": ("nameplate_id", "nameplates"),
-        "name_color": ("name_color_id", "name_colors"),
-        "avatar": ("avatar_id", "avatars"),
-        "profile_icon": ("profile_icon_id", "profile_icons"),
     }
     if field not in field_map:
         return {"error": "Unknown cosmetic type."}, 400
@@ -1806,10 +1789,7 @@ def profile():
             (g.visitor_id,),
         ).fetchone()[0]
         cosmetic_row = conn.execute(
-            """SELECT COALESCE(nameplate_id, 'classic-gold') AS nameplate_id,
-                      COALESCE(name_color_id, 'gold') AS name_color_id,
-                      COALESCE(avatar_id, 'default') AS avatar_id,
-                      COALESCE(profile_icon_id, 'none') AS profile_icon_id
+            """SELECT COALESCE(nameplate_id, 'classic-newsprint') AS nameplate_id
                FROM visitor_cosmetics WHERE visitor_id = ?""",
             (g.visitor_id,),
         ).fetchone()
@@ -1858,7 +1838,7 @@ def leaderboard():
                 SUM(x.amount) AS total_xp,
                 CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
                      THEN 1 ELSE 0 END AS is_verified_account,
-                COALESCE(vc.nameplate_id, 'classic-gold') AS nameplate_id,
+                COALESCE(vc.nameplate_id, 'classic-newsprint') AS nameplate_id,
                 COALESCE(vc.name_color_id, 'gold') AS name_color_id,
                 COALESCE(vc.avatar_id, 'default') AS avatar_id,
                 COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
@@ -1883,7 +1863,7 @@ def leaderboard():
                 COALESCE(SUM(x.amount), 0) AS total_xp,
                 CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
                      THEN 1 ELSE 0 END AS is_verified_account,
-                COALESCE(vc.nameplate_id, 'classic-gold') AS nameplate_id,
+                COALESCE(vc.nameplate_id, 'classic-newsprint') AS nameplate_id,
                 COALESCE(vc.name_color_id, 'gold') AS name_color_id,
                 COALESCE(vc.avatar_id, 'default') AS avatar_id,
                 COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id

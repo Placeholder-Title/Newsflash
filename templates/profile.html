@@ -128,14 +128,11 @@
     </section>
 
     <section class="profile-card">
-        <div class="profile-avatar cosmetic-avatar avatar-{{ cosmetics.avatar.id }}" title="{{ cosmetics.avatar.name }}">
-            {{ cosmetics.avatar.symbol }}
-        </div>
+        <div class="profile-avatar cosmetic-avatar" aria-hidden="true">R</div>
 
         <h2 class="profile-cosmetic-name">
-            <span class="cosmetic-nameplate nameplate-{{ cosmetics.nameplate.pattern }}" style="--plate-bg: {{ cosmetics.nameplate.background }}; --plate-fg: {{ cosmetics.nameplate.foreground }}; --name-color: {{ cosmetics.name_color }};">
+            <span class="cosmetic-nameplate nameplate-{{ cosmetics.nameplate.pattern }}" style="--plate-bg: {{ cosmetics.nameplate.background }}; --plate-fg: {{ cosmetics.nameplate.foreground }};">
                 <span class="cosmetic-username">{{ display_name }}</span>
-                {% if cosmetics.profile_icon.symbol %}<span class="cosmetic-profile-icon" aria-label="{{ cosmetics.profile_icon.name }}">{{ cosmetics.profile_icon.symbol }}</span>{% endif %}
             </span>
         </h2>
         <p class="profile-note">

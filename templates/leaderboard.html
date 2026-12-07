@@ -97,7 +97,8 @@
                 {% for reader in leaders %}
                     <div class="leader-row
                         {% if reader.rank == 1 %}rank-first{% elif reader.rank == 2 %}rank-second{% elif reader.rank == 3 %}rank-third{% endif %}
-                        {% if reader.is_current %}current-reader{% endif %}">
+                        {% if reader.is_current %}current-reader{% endif %} nameplate-{{ reader.cosmetics.nameplate.pattern }}"
+                        style="--row-bg: {{ reader.cosmetics.nameplate.background }}; --row-fg: {{ reader.cosmetics.nameplate.foreground }}; --row-pattern: {{ reader.cosmetics.nameplate.pattern }};">
 
                         <div class="leader-rank">
                             {% if reader.rank == 1 %}
@@ -121,15 +122,10 @@
                             {% endif %}
                         </div>
 
-                        <div class="leader-avatar cosmetic-avatar cosmetic-avatar-small avatar-{{ reader.cosmetics.avatar.id }}" title="{{ reader.cosmetics.avatar.name }}">
-                            {{ reader.cosmetics.avatar.symbol }}
-                        </div>
+                        
                         <div class="leader-details">
                             <span class="leader-name">
-                                <span class="cosmetic-nameplate nameplate-{{ reader.cosmetics.nameplate.pattern }}" style="--plate-bg: {{ reader.cosmetics.nameplate.background }}; --plate-fg: {{ reader.cosmetics.nameplate.foreground }}; --name-color: {{ reader.cosmetics.name_color }};">
-                                    <span class="cosmetic-username">{{ reader.display_name }}</span>
-                                    {% if reader.cosmetics.profile_icon.symbol %}<span class="cosmetic-profile-icon" aria-label="{{ reader.cosmetics.profile_icon.name }}">{{ reader.cosmetics.profile_icon.symbol }}</span>{% endif %}
-                                </span>
+                                <span class="cosmetic-username">{{ reader.display_name }}</span>
                                 {% if reader.is_verified_account %}
                                     <span class="verified-badge" title="Email verified account">VERIFIED</span>
                                 {% endif %}
@@ -155,20 +151,15 @@
                 <div class="your-position">
                     <p class="eyebrow">YOUR POSITION</p>
 
-                    <div class="leader-row current-reader">
+                    <div class="leader-row current-reader nameplate-{{ current_cosmetics.nameplate.pattern }}" style="--row-bg: {{ current_cosmetics.nameplate.background }}; --row-fg: {{ current_cosmetics.nameplate.foreground }}; --row-pattern: {{ current_cosmetics.nameplate.pattern }};">
                         <div class="leader-rank">
                             <span>{{ current_rank }}</span>
                         </div>
 
-                        <div class="leader-avatar cosmetic-avatar cosmetic-avatar-small avatar-{{ current_cosmetics.avatar.id }}" title="{{ current_cosmetics.avatar.name }}">
-                            {{ current_cosmetics.avatar.symbol }}
-                        </div>
+
                         <div class="leader-details">
                             <span class="leader-name">
-                                <span class="cosmetic-nameplate nameplate-{{ current_cosmetics.nameplate.pattern }}" style="--plate-bg: {{ current_cosmetics.nameplate.background }}; --plate-fg: {{ current_cosmetics.nameplate.foreground }}; --name-color: {{ current_cosmetics.name_color }};">
-                                    <span class="cosmetic-username">{{ current_name }}</span>
-                                    {% if current_cosmetics.profile_icon.symbol %}<span class="cosmetic-profile-icon" aria-label="{{ current_cosmetics.profile_icon.name }}">{{ current_cosmetics.profile_icon.symbol }}</span>{% endif %}
-                                </span>
+                                <span class="cosmetic-username">{{ current_name }}</span>
                                 {% if current_is_verified %}
                                     <span class="verified-badge" title="Email verified account">[VERIFIED]</span>
                                 {% endif %}
