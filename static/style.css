@@ -2500,3 +2500,26 @@ button:active,
     background-size: 29px 23px, 37px 31px, 19px 19px;
     background-position: 0 0, 13px 9px, 5px 3px;
 }
+
+
+/* Extra premium nameplate textures */
+.leader-row[style*="--row-bg"].nameplate-speckles,
+.cosmetic-swatch.nameplate-speckles {
+    background-image: radial-gradient(circle, rgba(255,255,255,.42) 0 1px, transparent 1.7px), radial-gradient(circle, rgba(23,23,23,.18) 0 1.4px, transparent 2px);
+    background-size: 13px 13px, 21px 19px;
+    background-position: 0 0, 7px 5px;
+}
+.leader-row[style*="--row-bg"].nameplate-sunburst,
+.cosmetic-swatch.nameplate-sunburst {
+    background-image: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.18) 0deg 7deg, transparent 7deg 15deg);
+    background-size: 110px 110px;
+}
+.leader-row[style*="--row-bg"].nameplate-tape,
+.cosmetic-swatch.nameplate-tape {
+    background-image: repeating-linear-gradient(45deg, transparent 0 13px, rgba(255,255,255,.20) 13px 17px, transparent 17px 30px), repeating-linear-gradient(-45deg, transparent 0 26px, rgba(23,23,23,.09) 26px 29px, transparent 29px 52px);
+}
+.leader-row[style*="--row-bg"].nameplate-honeycomb,
+.cosmetic-swatch.nameplate-honeycomb {
+    background-image: radial-gradient(circle at 50% 50%, transparent 0 9px, rgba(255,255,255,.24) 9.5px 10.5px, transparent 11px);
+    background-size: 26px 22px;
+}
