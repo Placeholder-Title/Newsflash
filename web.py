@@ -1104,10 +1104,14 @@ def leaderboard():
             SELECT
                 v.visitor_id,
                 v.display_name,
-                SUM(x.amount) AS total_xp
+                SUM(x.amount) AS total_xp,
+                CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
+                     THEN 1 ELSE 0 END AS is_verified_account
             FROM visitors v
             JOIN xp_transactions x
                 ON x.visitor_id = v.visitor_id
+            LEFT JOIN users u
+                ON u.primary_visitor_id = v.visitor_id
             GROUP BY v.visitor_id
             HAVING SUM(x.amount) > 0
             ORDER BY total_xp DESC, v.display_name ASC
@@ -1119,10 +1123,14 @@ def leaderboard():
             """
             SELECT
                 v.display_name,
-                COALESCE(SUM(x.amount), 0) AS total_xp
+                COALESCE(SUM(x.amount), 0) AS total_xp,
+                CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
+                     THEN 1 ELSE 0 END AS is_verified_account
             FROM visitors v
             LEFT JOIN xp_transactions x
                 ON x.visitor_id = v.visitor_id
+            LEFT JOIN users u
+                ON u.primary_visitor_id = v.visitor_id
             WHERE v.visitor_id = ?
             GROUP BY v.visitor_id
             """,
@@ -1172,6 +1180,7 @@ def leaderboard():
         "leaderboard.html",
         leaders=leaders,
         current_name=current["display_name"],
+        current_is_verified=bool(current["is_verified_account"]),
         current_xp=current_xp,
         current_rank=current_rank,
         current_in_top=current_in_top,

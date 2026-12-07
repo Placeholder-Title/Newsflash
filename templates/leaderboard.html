@@ -112,6 +112,9 @@
                         <div class="leader-details">
                             <span class="leader-name">
                                 {{ reader.display_name }}
+                                {% if reader.is_verified_account %}
+                                    <span class="verified-badge" title="Email verified account">[VERIFIED]</span>
+                                {% endif %}
                                 {% if reader.is_current %}
                                     <span class="you-label">YOU</span>
                                 {% endif %}
@@ -142,6 +145,9 @@
                         <div class="leader-details">
                             <span class="leader-name">
                                 {{ current_name }}
+                                {% if current_is_verified %}
+                                    <span class="verified-badge" title="Email verified account">[VERIFIED]</span>
+                                {% endif %}
                                 <span class="you-label">YOU</span>
                             </span>
                             <span class="leader-level">
