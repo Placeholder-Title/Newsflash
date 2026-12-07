@@ -58,7 +58,9 @@
 {% for item in catalog.nameplates %}
 {% set unlocked = xp >= item.threshold %}
 {% set equipped_id = equipped.nameplate_id %}
-<article class="cosmetic-item {{ 'is-locked' if not unlocked else '' }} {{ 'is-equipped' if equipped_id == item.id else '' }}">
+<article class="cosmetic-item {{ 'is-locked' if not unlocked else '' }} {{ 'is-equipped' if equipped_id == item.id else '' }}"
+ data-item="{{ item.id }}" data-name="{{ item.name }}" data-background="{{ item.background }}"
+ data-foreground="{{ item.foreground }}" data-pattern="{{ item.pattern }}" data-unlocked="{{ 'true' if unlocked else 'false' }}">
 <div class="cosmetic-swatch nameplate-{{ item.pattern }}" style="background-color:{{ item.background }};color:{{ item.foreground }}">{{ item.name }}</div>
 <strong>{{ item.name }}</strong>
 <small>{% if unlocked %}{% if equipped_id == item.id %}EQUIPPED{% else %}UNLOCKED{% endif %}{% else %}{{ "{:,}".format(item.threshold) }} XP REQUIRED{% endif %}</small>
@@ -74,11 +76,31 @@
 <footer><p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p></footer>
 <script>
 const preview = document.getElementById('cosmetic-preview');
-document.querySelectorAll('.cosmetic-equip').forEach(button => button.addEventListener('click', async () => {
+const cosmeticGrid = document.querySelector('.cosmetic-grid');
+
+function createEquipButton(card) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cosmetic-equip';
+    button.dataset.field = 'nameplate';
+    button.dataset.item = card.dataset.item;
+    button.dataset.name = card.dataset.name;
+    button.dataset.background = card.dataset.background;
+    button.dataset.foreground = card.dataset.foreground;
+    button.dataset.pattern = card.dataset.pattern;
+    button.textContent = 'EQUIP';
+    return button;
+}
+
+cosmeticGrid.addEventListener('click', async event => {
+    const button = event.target.closest('.cosmetic-equip');
+    if (!button || button.disabled) return;
+
     button.disabled = true;
     try {
         const response = await fetch('/api/cosmetics/equip', {
-            method: 'POST', headers: {'Content-Type': 'application/json'},
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({field: 'nameplate', item_id: button.dataset.item})
         });
         const result = await response.json();
@@ -87,31 +109,37 @@ document.querySelectorAll('.cosmetic-equip').forEach(button => button.addEventLi
         preview.style.setProperty('--row-bg', button.dataset.background);
         preview.style.setProperty('--row-fg', button.dataset.foreground);
         preview.style.setProperty('--row-pattern', button.dataset.pattern);
-        preview.classList.remove('nameplate-solid','nameplate-dots','nameplate-burst','nameplate-stripes','nameplate-grid','nameplate-legend','nameplate-halftone','nameplate-checker','nameplate-waves','nameplate-starfield','nameplate-crosshatch','nameplate-circuit','nameplate-zigzag','nameplate-comic','nameplate-prism','nameplate-diamonds','nameplate-artdeco','nameplate-confetti','nameplate-speckles','nameplate-sunburst','nameplate-tape','nameplate-honeycomb');
+        preview.className = preview.className.replace(/\\bnameplate-[a-z0-9-]+\\b/g, '').trim();
         preview.classList.add('nameplate-' + button.dataset.pattern);
         preview.dataset.nameplate = button.dataset.item;
 
-        const section = button.closest('.cosmetic-item');
-        section.parentElement.querySelectorAll('.cosmetic-item').forEach(card => {
+        cosmeticGrid.querySelectorAll('.cosmetic-item').forEach(card => {
             card.classList.remove('is-equipped');
-            const status = card.querySelector('small');
-            if (status && status.textContent.trim() === 'EQUIPPED') status.textContent = 'UNLOCKED';
             card.querySelector('.cosmetic-equipped')?.remove();
-            const oldButton = card.querySelector('.cosmetic-equip');
-            if (oldButton) oldButton.disabled = false;
+
+            if (card.dataset.unlocked === 'true') {
+                const currentButton = card.querySelector('.cosmetic-equip');
+                if (!currentButton) card.appendChild(createEquipButton(card));
+                else {
+                    currentButton.disabled = false;
+                    currentButton.textContent = 'EQUIP';
+                }
+            }
         });
-        section.classList.add('is-equipped');
-        const status = section.querySelector('small');
+
+        const selectedCard = button.closest('.cosmetic-item');
+        selectedCard.classList.add('is-equipped');
+        selectedCard.querySelector('.cosmetic-equip')?.remove();
+        const status = selectedCard.querySelector('small');
         if (status) status.textContent = 'EQUIPPED';
-        button.remove();
         const label = document.createElement('span');
         label.className = 'cosmetic-equipped';
         label.textContent = '✓ EQUIPPED';
-        section.appendChild(label);
+        selectedCard.appendChild(label);
     } catch (error) {
         alert(error.message);
         button.disabled = false;
     }
-}));
-</script>
+});
+</script>>
 </body></html>
