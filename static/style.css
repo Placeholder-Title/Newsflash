@@ -2202,8 +2202,18 @@ button:active,
 .achievement-sticker.is-unlocked:nth-child(4n) .achievement-sticker-art svg { color: #a53d60; }
 
 
-/* Mobile home-page ending: keep the final story close to the footer. */
-@media (max-width: 650px) {
-    main { padding-bottom: 22px; }
-    main > footer { margin-top: 22px; padding: 18px 10px 22px; }
+/* Mobile: eliminate excess space after the final story.
+   The versioned stylesheet URL in index.html ensures this override is fetched. */
+@media screen and (max-width: 650px) {
+    main {
+        padding-bottom: 0 !important;
+    }
+    main > .articles {
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    main > footer {
+        margin-top: 10px !important;
+        padding: 12px 10px 8px !important;
+    }
 }
