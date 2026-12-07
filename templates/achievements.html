@@ -93,16 +93,16 @@
                     <span class="achievement-sticker-art" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><use href="#achievement-icon-{{ achievement.icon }}"></use></svg>
                     </span>
-                    <span class="achievement-sticker-reward">30 XP</span>
+                    <span class="achievement-sticker-reward">{{ achievement.xp }} XP</span>
                     <span class="achievement-tooltip" role="tooltip">
                         <strong>{{ achievement.display_name }}</strong>
                         <span>{{ achievement.display_description }}</span>
                         {% if achievement.unlocked %}
-                            <em>UNLOCKED · +30 XP</em>
+                            <em>UNLOCKED · +{{ achievement.xp }} XP</em>
                         {% elif not achievement.is_secret_locked %}
                             <em>{{ achievement.progress }} / {{ achievement.progress_target }}</em>
                         {% else %}
-                            <em>SECRET · +30 XP</em>
+                            <em>SECRET · +{{ achievement.xp }} XP</em>
                         {% endif %}
                     </span>
                 </button>
@@ -112,7 +112,7 @@
         {% endfor %}
         <div class="achievement-book-footer">KEEP LOOKING. THERE'S ALWAYS ANOTHER STORY.</div>
     </section>
-    <p class="achievement-footnote">Every sticker is worth 30 XP. Achievements are permanent and can be earned by guest readers or account holders.</p>
+    <p class="achievement-footnote">Each sticker has its own XP reward based on difficulty. Achievements are permanent and can be earned by guest readers or account holders.</p>
 </main>
 
 <footer class="site-footer">LESS SCROLLING. MORE KNOWING.</footer>

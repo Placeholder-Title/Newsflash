@@ -6,7 +6,7 @@ import json
 from email.utils import parsedate_to_datetime
 import requests
 from openai import OpenAI
-from achievements import ACHIEVEMENTS, ACHIEVEMENT_REWARD
+from achievements import ACHIEVEMENTS
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
@@ -50,7 +50,7 @@ COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 XP_PER_ARTICLE = 10
 
-QUIZ_XP = 5
+QUIZ_XP_REWARDS = {0: 0, 1: 5, 2: 10, 3: 20}
 QUIZ_CATEGORIES = (
     "Nature", "Science", "Technology", "Foreign Affairs", "India",
     "Business", "Health", "Art & Culture", "Oddities", "General",
@@ -520,7 +520,7 @@ def get_achievement_metrics(conn, visitor_id):
 
 
 def evaluate_achievements(conn, visitor_id):
-    """Unlock all earned achievements and award each 30 XP exactly once."""
+    """Unlock earned achievements and award their configured XP exactly once."""
     metrics = get_achievement_metrics(conn, visitor_id)
     now = datetime.now(timezone.utc).isoformat()
     for achievement in ACHIEVEMENTS:
@@ -545,7 +545,7 @@ def evaluate_achievements(conn, visitor_id):
                     """INSERT OR IGNORE INTO xp_transactions
                        (visitor_id, amount, reason, reference_id, created_at)
                        VALUES (?, ?, 'achievement', ?, ?)""",
-                    (visitor_id, ACHIEVEMENT_REWARD, achievement['id'], now),
+                    (visitor_id, achievement['xp'], achievement['id'], now),
                 )
 
     unlocked_rows = conn.execute(
@@ -945,6 +945,39 @@ ON xp_transactions(visitor_id);
             for column in ("ai_summary", "ai_why_important"):
                 if column not in article_columns:
                     conn.execute(f"ALTER TABLE articles ADD COLUMN {column} TEXT")
+
+        # Keep previously awarded XP aligned with the current reward schedule.
+        # This is safe to run at every startup and does not create new transactions.
+        for achievement in ACHIEVEMENTS:
+            conn.execute(
+                "UPDATE xp_transactions SET amount = ? WHERE reason = 'achievement' AND reference_id = ?",
+                (achievement["xp"], achievement["id"]),
+            )
+
+        # Earlier versions awarded a flat 5 XP for every quiz. Recalculate existing
+        # quiz transactions from the server-recorded score so old progress is fair.
+        conn.execute(
+            """
+            UPDATE xp_transactions
+            SET amount = CASE (
+                SELECT score FROM quiz_attempts
+                WHERE quiz_attempts.visitor_id = xp_transactions.visitor_id
+                  AND CAST(quiz_attempts.article_id AS TEXT) = xp_transactions.reference_id
+            )
+                WHEN 0 THEN 0
+                WHEN 1 THEN 5
+                WHEN 2 THEN 10
+                WHEN 3 THEN 20
+                ELSE 0
+            END
+            WHERE reason = 'article_quiz'
+              AND EXISTS (
+                SELECT 1 FROM quiz_attempts
+                WHERE quiz_attempts.visitor_id = xp_transactions.visitor_id
+                  AND CAST(quiz_attempts.article_id AS TEXT) = xp_transactions.reference_id
+              )
+            """
+        )
 
 # Ensure tracking tables exist when Gunicorn starts the app.
 initialise_tracking_database()
@@ -1426,7 +1459,7 @@ def achievements():
         achievement_categories=categories,
         unlocked_count=unlocked_count,
         total_achievements=len(ACHIEVEMENTS),
-        achievement_xp=unlocked_count * ACHIEVEMENT_REWARD,
+        achievement_xp=sum(card["xp"] for card in cards if card["unlocked"]),
         total_xp=total_xp,
     )
 
@@ -1599,14 +1632,14 @@ def article_quiz(article_id):
                     """INSERT OR IGNORE INTO xp_transactions
                        (visitor_id, amount, reason, reference_id, created_at)
                        VALUES (?, ?, 'article_quiz', ?, ?)""",
-                    (g.visitor_id, QUIZ_XP, str(article_id), now),
+                    (g.visitor_id, QUIZ_XP_REWARDS.get(score, 20), str(article_id), now),
                 )
                 evaluate_achievements(conn, g.visitor_id)
             return {
                 "score": score,
                 "total": len(quiz["questions"]),
                 "feedback": feedback,
-                "xp_awarded": QUIZ_XP if inserted else 0,
+                "xp_awarded": QUIZ_XP_REWARDS.get(score, 20) if inserted else 0,
             }
 
         if cached:
