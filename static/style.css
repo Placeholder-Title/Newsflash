@@ -1540,10 +1540,10 @@ footer p {
 /* ========================================
    ACCOUNT ACCESS AND AUTHENTICATION
 ======================================== */
-.account-link {
-    align-self: flex-end;
-    margin: -2px max(0px, calc((100vw - 900px) / 2)) 0 0;
-    padding: 7px 13px;
+.profile-account-link {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 8px 15px;
     border: 2px solid var(--ink);
     background: var(--paper, #fffaf0);
     box-shadow: 3px 3px 0 var(--ink);
@@ -1552,7 +1552,7 @@ footer p {
     letter-spacing: .5px;
     text-decoration: none;
 }
-.account-link:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--ink); }
+.profile-account-link:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--ink); }
 .account-main { max-width: 560px; }
 .account-panel {
     padding: 28px;
@@ -1586,7 +1586,6 @@ footer p {
 .account-message { padding: 12px 15px; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); background: #dce8c9; }
 .account-message.error { background: #f6c9a8; }
 @media (max-width: 600px) {
-    .account-link { margin-right: 4px; }
     .account-panel { padding: 21px 17px; }
     .resend-row { flex-direction: column; }
 }
