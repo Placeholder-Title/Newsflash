@@ -64,6 +64,10 @@ DAILY_GOALS = (
     {"key": "goal_10", "target": 10, "reward": 40, "label": "News Enthusiast"},
 )
 DAILY_GOAL_THRESHOLDS = (3, 8, 18)
+QUIZ_DAILY_GOALS = (
+    {"key": "quiz_1", "target": 1, "reward": 5, "label": "Quiz Rookie"},
+    {"key": "quiz_3", "target": 3, "reward": 15, "label": "Quiz Whiz"},
+)
 
 # Keep these XP thresholds stable: existing readers retain their progress.
 # Each level has a distinct, locally-rendered SVG emblem in profile.html.
@@ -406,9 +410,24 @@ def build_daily_stats(conn, visitor_id, requested_month=None):
         })
         calendar_day += timedelta(days=1)
 
+    quiz_rows = conn.execute("SELECT completed_at FROM quiz_attempts WHERE visitor_id = ?", (visitor_id,)).fetchall()
+    quizzes_today = sum(1 for row in quiz_rows if parse_read_timestamp(row["completed_at"]).astimezone(IST).date() == today)
+    quiz_claim_rows = conn.execute(
+        "SELECT reference_id FROM xp_transactions WHERE visitor_id = ? AND reason = 'daily_goal' AND reference_id LIKE ?",
+        (visitor_id, f"{today.isoformat()}:quiz_%"),
+    ).fetchall()
+    quiz_claimed = {row["reference_id"] for row in quiz_claim_rows}
+    quiz_goals = []
+    for goal in QUIZ_DAILY_GOALS:
+        completed = quizzes_today >= goal["target"]
+        claimed = f"{today.isoformat()}:{goal['key']}" in quiz_claimed
+        quiz_goals.append({**goal, "completed": completed, "claimed": claimed, "claimable": completed and not claimed})
+
     return {
         "timezone": "Asia/Kolkata",
         "today": today.isoformat(),
+        "quizzes_completed_today": quizzes_today,
+        "quiz_goals": quiz_goals,
         **get_daily_goal_state(conn, visitor_id, today_count, today.isoformat()),
         **calculate_reading_streaks(day_counts, today),
         "calendar": {
@@ -1081,6 +1100,11 @@ def index():
 # IMPACT PAGE
 # ========================================
 
+@app.route("/about")
+def about():
+    return render_template("about.html", has_newsflash_account=bool(getattr(g, "authenticated_user", None)))
+
+
 @app.route("/impact")
 def impact():
     """Show aggregate, privacy-conscious project impact statistics."""
@@ -1562,58 +1586,37 @@ def my_daily_stats():
 
 @app.route("/api/me/daily/claim/<goal_key>", methods=["POST"])
 def claim_daily_goal(goal_key):
-    """Credit one completed daily reward exactly once for the current IST day."""
-    goal = next((item for item in DAILY_GOALS if item["key"] == goal_key), None)
+    """Credit a completed reading or quiz daily reward exactly once per IST day."""
+    reading_goal = next((item for item in DAILY_GOALS if item["key"] == goal_key), None)
+    quiz_goal = next((item for item in QUIZ_DAILY_GOALS if item["key"] == goal_key), None)
+    goal = reading_goal or quiz_goal
     if goal is None:
         return {"error": "Unknown daily goal."}, 404
 
     now = datetime.now(IST)
     day_key = now.date().isoformat()
     reference_id = f"{day_key}:{goal_key}"
-    threshold = DAILY_GOAL_THRESHOLDS[
-        next(index for index, item in enumerate(DAILY_GOALS) if item["key"] == goal_key)
-    ]
-
     with get_db() as conn:
-        day_counts = get_daily_read_counts(conn, g.visitor_id)
-        articles_read_today = day_counts.get(day_key, 0)
+        if reading_goal:
+            index = next(i for i, item in enumerate(DAILY_GOALS) if item["key"] == goal_key)
+            threshold = DAILY_GOAL_THRESHOLDS[index]
+            day_counts = get_daily_read_counts(conn, g.visitor_id)
+            progress = day_counts.get(day_key, 0)
+        else:
+            rows = conn.execute("SELECT completed_at FROM quiz_attempts WHERE visitor_id = ?", (g.visitor_id,)).fetchall()
+            progress = sum(1 for row in rows if parse_read_timestamp(row["completed_at"]).astimezone(IST).date() == now.date())
+            threshold = goal["target"]
+        if progress < threshold:
+            return {"error": "This goal has not been completed yet.", "progress": progress, "required": threshold}, 400
 
-        if articles_read_today < threshold:
-            return {
-                "error": "This goal has not been completed yet.",
-                "articles_read_today": articles_read_today,
-                "required_articles": threshold,
-            }, 400
-
-        # The unique ledger constraint makes simultaneous/repeated claims safe.
-        cursor = conn.execute(
-            """
-            INSERT OR IGNORE INTO xp_transactions
-                (visitor_id, amount, reason, reference_id, created_at)
-            VALUES (?, ?, 'daily_goal', ?, ?)
-            """,
-            (g.visitor_id, goal["reward"], reference_id, now.astimezone(timezone.utc).isoformat()),
-        )
-
+        cursor = conn.execute("""INSERT OR IGNORE INTO xp_transactions
+            (visitor_id, amount, reason, reference_id, created_at)
+            VALUES (?, ?, 'daily_goal', ?, ?)""",
+            (g.visitor_id, goal["reward"], reference_id, now.astimezone(timezone.utc).isoformat()))
         payload = build_daily_stats(conn, g.visitor_id)
-
-        total_xp = conn.execute(
-            """
-            SELECT COALESCE(SUM(amount), 0)
-            FROM xp_transactions
-            WHERE visitor_id = ?
-            """,
-            (g.visitor_id,),
-        ).fetchone()[0]
-
-    return {
-        "success": True,
-        "already_claimed": cursor.rowcount == 0,
-        "claimed_goal": goal_key,
-        "xp_awarded": goal["reward"] if cursor.rowcount == 1 else 0,
-        "total_xp": total_xp,
-        "daily": payload,
-    }
+        total_xp = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM xp_transactions WHERE visitor_id = ?", (g.visitor_id,)).fetchone()[0]
+    return {"success": True, "already_claimed": cursor.rowcount == 0, "claimed_goal": goal_key,
+            "xp_awarded": goal["reward"] if cursor.rowcount == 1 else 0, "total_xp": total_xp, "daily": payload}
 
 
 # ========================================

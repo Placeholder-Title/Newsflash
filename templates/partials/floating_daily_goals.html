@@ -1,0 +1,24 @@
+<button class="daily-goals-launcher" id="daily-goals-open" type="button" aria-haspopup="dialog" aria-controls="daily-goals-overlay">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12"/><path d="m3 5 1.5 1.5L7 4M3 12l1.5 1.5L7 11M3 19l1.5 1.5L7 18"/></svg> DAILY GOALS
+</button>
+<div class="daily-goals-overlay" id="daily-goals-overlay" hidden>
+ <section class="daily-goals-panel" role="dialog" aria-modal="true" aria-labelledby="floating-goals-title">
+  <div class="daily-goals-panel-head"><h2 id="floating-goals-title">Today's goals</h2><button class="daily-goals-close" id="daily-goals-close" type="button" aria-label="Close daily goals">×</button></div>
+  <p class="daily-goals-footnote">Your progress resets at midnight IST.</p>
+  <h3 class="daily-goals-section-title">Reading goals</h3><div class="floating-goal-list" id="floating-reading-goals">Loading…</div>
+  <h3 class="daily-goals-section-title">Quiz goals</h3><div class="floating-goal-list" id="floating-quiz-goals">Loading…</div>
+ </section>
+</div>
+<script>
+(()=>{
+ const overlay=document.getElementById('daily-goals-overlay'), open=document.getElementById('daily-goals-open'), close=document.getElementById('daily-goals-close');
+ if(!overlay||!open)return;
+ const reading=document.getElementById('floating-reading-goals'), quizzes=document.getElementById('floating-quiz-goals');
+ function hide(){overlay.hidden=true;open.focus()}
+ open.addEventListener('click',()=>{overlay.hidden=false;close.focus();load()}); close.addEventListener('click',hide);
+ overlay.addEventListener('click',e=>{if(e.target===overlay)hide()}); document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)hide()});
+ function render(el,goals,count,unit){el.replaceChildren(); goals.forEach(g=>{const card=document.createElement('div');card.className='floating-goal';const top=document.createElement('div');top.className='floating-goal-top';const label=document.createElement('span');label.textContent=g.label;const xp=document.createElement('span');xp.textContent=`+${g.reward} XP`;top.append(label,xp);const progress=document.createElement('div');progress.className='floating-goal-progress';progress.textContent=`${Math.min(count,g.target)} / ${g.target} ${unit}`;card.append(top,progress);if(g.claimed){const done=document.createElement('div');done.className='floating-goal-progress';done.textContent='✓ XP claimed';card.append(done)}else if(g.claimable){const btn=document.createElement('button');btn.textContent='CLAIM XP';btn.addEventListener('click',()=>claim(g.key,btn));card.append(btn)}else{const pending=document.createElement('div');pending.className='floating-goal-progress';pending.textContent='Keep going!';card.append(pending)}el.append(card)})}
+ async function load(){try{const r=await fetch('/api/me/daily');if(!r.ok)throw Error('Could not load goals.');const d=await r.json();render(reading,d.goals||[],d.articles_read_today||0,'articles');render(quizzes,d.quiz_goals||[],d.quizzes_completed_today||0,'quizzes')}catch(e){reading.textContent=quizzes.textContent=e.message}}
+ async function claim(key,btn){btn.disabled=true;try{const r=await fetch(`/api/me/daily/claim/${encodeURIComponent(key)}`,{method:'POST'});const d=await r.json();if(!r.ok)throw Error(d.error||'Could not claim XP');await load()}catch(e){btn.disabled=false;btn.textContent=e.message}}
+})();
+</script>

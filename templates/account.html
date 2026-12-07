@@ -21,6 +21,10 @@
     <a href="/profile" class="nav-button" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg></a>
     <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg></a>
     <a href="/impact" class="nav-button" aria-label="Impact" title="Impact"><svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg></a>
+
+    <a href="/about" class="nav-button" aria-label="About us" title="About us">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+    </a>
 </nav>
 <main class="account-main">
     <section class="page-heading">
@@ -116,5 +120,7 @@
       </section>
     {% endif %}
 </main>
+{% include "partials/floating_daily_goals.html" %}
+<script>(()=>{const b=document.getElementById("account-reminder");if(b&&localStorage.getItem("NEWSFLASH_ACCOUNT_REMINDER_DISMISSED")==="1")b.remove()})();</script>
 </body>
 </html>
