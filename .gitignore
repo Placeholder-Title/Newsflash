@@ -1,16 +1,27 @@
+.venv/
+__pycache__/
+*.py[cod]
+
+.env
+.env.*
+!.env.example
+
+data/*.db
+data/wordlists/.git/
+neon.ts
+
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
-env/
 
-# Secrets and local configuration
+# Secrets
 .env
 .env.*
 !.env.example
 
-# SQLite databases and sidecar files
+# Databases
 *.db
 *.sqlite
 *.sqlite3
@@ -18,24 +29,19 @@ env/
 *.db-wal
 instance/
 
-# Test and coverage output
+# Testing
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Build artifacts
+# Build files
 build/
 dist/
 *.egg-info/
 
-# Frontend dependencies
-node_modules/
-
-# Editors and operating systems
+# Editors
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Local logs
-*.log
+node_modules/
