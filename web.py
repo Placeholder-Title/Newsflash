@@ -1688,7 +1688,7 @@ def profile():
 def achievements():
     with get_db() as conn:
         cards, unlocked_count, total_xp = evaluate_achievements(conn, g.visitor_id)
-    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Mastery", "Secret"]
+    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Time & Timing", "Mastery", "Secret"]
     return render_template(
         "achievements.html",
         achievements=cards,
