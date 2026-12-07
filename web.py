@@ -1657,7 +1657,7 @@ def impact():
 
 COSMETICS = {
     'nameplates': [
-        {"id": "classic-newsprint", "name": "Classic Newsprint", "description": "A full-row leaderboard design.", "threshold": 0, "background": "#F8D982", "foreground": "#171717", "pattern": "solid"},
+        {"id": "classic-newsprint", "name": "Classic Newsprint", "description": "A full-row leaderboard design.", "threshold": 0, "background": "#FFF1D6", "foreground": "#171717", "pattern": "solid"},
         {"id": "skyline", "name": "Skyline", "description": "A full-row leaderboard design.", "threshold": 100, "background": "#B9D9F2", "foreground": "#173B59", "pattern": "dots"},
         {"id": "berry-comic", "name": "Berry Comic", "description": "A full-row leaderboard design.", "threshold": 200, "background": "#E9B7D0", "foreground": "#51223D", "pattern": "burst"},
         {"id": "mint-edition", "name": "Mint Edition", "description": "A full-row leaderboard design.", "threshold": 300, "background": "#BFE3CF", "foreground": "#183D2C", "pattern": "dots"},
