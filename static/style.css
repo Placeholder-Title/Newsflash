@@ -2416,3 +2416,13 @@ button:active,
     padding: 8px; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
     font-family: "Lilita One", sans-serif; text-align: center;
 }
+
+
+/* Nameplate foreground colour must reach the username itself.
+   The row colour alone does not override the username's own colour rule. */
+.leader-row[style*="--row-fg"] .leader-name .cosmetic-username {
+    color: var(--row-fg) !important;
+}
+.profile-cosmetic-name .cosmetic-username {
+    color: var(--plate-fg) !important;
+}
