@@ -3,8 +3,10 @@ import secrets
 import os
 import hashlib
 import json
+from email.utils import parsedate_to_datetime
 import requests
 from openai import OpenAI
+from achievements import ACHIEVEMENTS, ACHIEVEMENT_REWARD
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
@@ -371,6 +373,213 @@ def calculate_reading_streaks(day_counts, today):
     return {"current_streak": current, "longest_streak": longest}
 
 
+
+def _max_consecutive_days(day_keys):
+    dates = sorted(date.fromisoformat(key) for key in day_keys)
+    longest = run = 0
+    previous = None
+    for current in dates:
+        run = run + 1 if previous and current == previous + timedelta(days=1) else 1
+        longest = max(longest, run)
+        previous = current
+    return longest
+
+
+def get_achievement_metrics(conn, visitor_id):
+    """Aggregate the visitor's lifetime activity for achievement checks."""
+    articles = conn.execute(
+        "SELECT COUNT(*) FROM visitor_articles WHERE visitor_id = ?", (visitor_id,)
+    ).fetchone()[0]
+    quizzes = conn.execute(
+        "SELECT COUNT(*) FROM quiz_attempts WHERE visitor_id = ?", (visitor_id,)
+    ).fetchone()[0]
+    perfect_quizzes = conn.execute(
+        "SELECT COUNT(*) FROM quiz_attempts WHERE visitor_id = ? AND total > 0 AND score = total",
+        (visitor_id,),
+    ).fetchone()[0]
+    zero_quiz = conn.execute(
+        "SELECT 1 FROM quiz_attempts WHERE visitor_id = ? AND score = 0 LIMIT 1",
+        (visitor_id,),
+    ).fetchone() is not None
+
+    category_rows = conn.execute(
+        """SELECT LOWER(TRIM(a.ai_category)) AS category, COUNT(DISTINCT va.article_id) AS amount
+           FROM visitor_articles va JOIN articles a ON a.id = va.article_id
+           WHERE va.visitor_id = ? AND a.ai_category IS NOT NULL AND TRIM(a.ai_category) <> ''
+           GROUP BY LOWER(TRIM(a.ai_category))""",
+        (visitor_id,),
+    ).fetchall()
+    category_counts = {row['category']: row['amount'] for row in category_rows}
+    category_aliases = {
+        'foreign affairs': 'foreign_affairs',
+        'art & culture': 'art_culture',
+    }
+    normalized_categories = {
+        category_aliases.get(key, key.replace(' ', '_').replace('&', '').strip('_')): value
+        for key, value in category_counts.items()
+    }
+    known_category_names = {
+        'nature', 'science', 'technology', 'foreign_affairs', 'india',
+        'business', 'health', 'art_culture', 'oddities', 'general'
+    }
+    categories_read = len(known_category_names.intersection(normalized_categories))
+
+    sources = conn.execute(
+        """SELECT COUNT(DISTINCT s.id)
+           FROM visitor_articles va
+           JOIN article_sources ax ON ax.article_id = va.article_id
+           JOIN sources s ON s.id = ax.source_id
+           WHERE va.visitor_id = ?""",
+        (visitor_id,),
+    ).fetchone()[0]
+
+    daily_reads = get_daily_read_counts(conn, visitor_id)
+    max_daily_reads = max(daily_reads.values(), default=0)
+    longest_streak = _max_consecutive_days(
+        [day_key for day_key, count in daily_reads.items() if count >= 1]
+    )
+
+    quiz_rows = conn.execute(
+        "SELECT completed_at FROM quiz_attempts WHERE visitor_id = ?", (visitor_id,)
+    ).fetchall()
+    daily_quizzes = {}
+    for row in quiz_rows:
+        day_key = parse_read_timestamp(row['completed_at']).astimezone(IST).date().isoformat()
+        daily_quizzes[day_key] = daily_quizzes.get(day_key, 0) + 1
+
+    all_days = set(daily_reads) | set(daily_quizzes)
+    days_all_read_goals = sum(1 for count in daily_reads.values() if count >= 18)
+    days_any_goal = sum(
+        1 for day_key in all_days
+        if daily_reads.get(day_key, 0) >= 3 or daily_quizzes.get(day_key, 0) >= 1
+    )
+    double_duty_days = sum(
+        1 for day_key in all_days
+        if daily_reads.get(day_key, 0) >= 18 and daily_quizzes.get(day_key, 0) >= 3
+    )
+
+    read_rows = conn.execute(
+        """SELECT va.first_clicked_at, a.published_at
+           FROM visitor_articles va JOIN articles a ON a.id = va.article_id
+           WHERE va.visitor_id = ?""",
+        (visitor_id,),
+    ).fetchall()
+    night_owl = early_bird = breaking_read = False
+    for row in read_rows:
+        clicked = parse_read_timestamp(row['first_clicked_at']).astimezone(IST)
+        if 0 <= clicked.hour < 4:
+            night_owl = True
+        if clicked.hour < 6:
+            early_bird = True
+        published_value = row['published_at']
+        if published_value:
+            try:
+                try:
+                    published = parse_read_timestamp(published_value)
+                except ValueError:
+                    # Some RSS feeds expose RFC 2822 dates instead of ISO timestamps.
+                    published = parsedate_to_datetime(published_value)
+                    if published.tzinfo is None:
+                        published = published.replace(tzinfo=timezone.utc)
+                    published = published.astimezone(timezone.utc)
+                delta = (clicked.astimezone(timezone.utc) - published).total_seconds()
+                if 0 <= delta <= 300:
+                    breaking_read = True
+            except (TypeError, ValueError, AttributeError, OverflowError):
+                pass
+        if night_owl and early_bird and breaking_read:
+            break
+
+    unlocked_count = conn.execute(
+        "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ?", (visitor_id,)
+    ).fetchone()[0]
+    return {
+        'articles': articles,
+        'quizzes': quizzes,
+        'perfect_quizzes': perfect_quizzes,
+        'zero_quiz': int(zero_quiz),
+        'categories': categories_read,
+        'foreign_affairs': normalized_categories.get('foreign_affairs', 0),
+        'india': normalized_categories.get('india', 0),
+        'science': normalized_categories.get('science', 0),
+        'technology': normalized_categories.get('technology', 0),
+        'art_culture': normalized_categories.get('art_culture', 0),
+        'oddities': normalized_categories.get('oddities', 0),
+        'sources': sources,
+        'streak': longest_streak,
+        'max_daily_reads': max_daily_reads,
+        'max_daily_quizzes': max(daily_quizzes.values(), default=0),
+        'days_all_read_goals': days_all_read_goals,
+        'double_duty_days': double_duty_days,
+        'days_any_goal': days_any_goal,
+        'night_owl': int(night_owl),
+        'early_bird': int(early_bird),
+        'breaking_read': int(breaking_read),
+        'unlocked_others': unlocked_count,
+    }
+
+
+def evaluate_achievements(conn, visitor_id):
+    """Unlock all earned achievements and award each 30 XP exactly once."""
+    metrics = get_achievement_metrics(conn, visitor_id)
+    now = datetime.now(timezone.utc).isoformat()
+    for achievement in ACHIEVEMENTS:
+        metric = achievement['metric']
+        target = achievement['target']
+        if metric == 'unlocked_others':
+            unlocked = conn.execute(
+                "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> ?",
+                (visitor_id, achievement['id']),
+            ).fetchone()[0]
+            earned = unlocked >= target
+        else:
+            earned = metrics.get(metric, 0) >= target
+        if earned:
+            cursor = conn.execute(
+                """INSERT OR IGNORE INTO achievement_unlocks
+                   (visitor_id, achievement_id, unlocked_at) VALUES (?, ?, ?)""",
+                (visitor_id, achievement['id'], now),
+            )
+            if cursor.rowcount == 1:
+                conn.execute(
+                    """INSERT OR IGNORE INTO xp_transactions
+                       (visitor_id, amount, reason, reference_id, created_at)
+                       VALUES (?, ?, 'achievement', ?, ?)""",
+                    (visitor_id, ACHIEVEMENT_REWARD, achievement['id'], now),
+                )
+
+    unlocked_rows = conn.execute(
+        "SELECT achievement_id, unlocked_at FROM achievement_unlocks WHERE visitor_id = ?",
+        (visitor_id,),
+    ).fetchall()
+    unlocked = {row['achievement_id']: row['unlocked_at'] for row in unlocked_rows}
+    # Refresh the aggregate so the completionist achievements can display current progress.
+    metrics['unlocked_others'] = len(unlocked)
+    cards = []
+    for achievement in ACHIEVEMENTS:
+        is_unlocked = achievement['id'] in unlocked
+        metric = achievement['metric']
+        current = metrics.get(metric, 0)
+        if metric == 'unlocked_others':
+            current = sum(1 for key in unlocked if key != achievement['id'])
+        secret_locked = achievement.get('secret', False) and not is_unlocked
+        cards.append({
+            **achievement,
+            'unlocked': is_unlocked,
+            'unlocked_at': unlocked.get(achievement['id']),
+            'display_name': '???' if secret_locked else achievement['name'],
+            'display_description': achievement.get('hint', 'A secret achievement. Keep exploring!') if secret_locked else achievement['description'],
+            'is_secret_locked': secret_locked,
+            'progress': min(int(current), int(achievement['target'])) if not secret_locked else None,
+            'progress_target': achievement['target'] if not secret_locked else None,
+        })
+    total_xp = conn.execute(
+        "SELECT COALESCE(SUM(amount), 0) FROM xp_transactions WHERE visitor_id = ?",
+        (visitor_id,),
+    ).fetchone()[0]
+    return cards, len(unlocked), total_xp
+
+
 def build_daily_stats(conn, visitor_id, requested_month=None):
     """Build daily progress, streaks and one month's calendar data in IST."""
     now = datetime.now(IST)
@@ -518,12 +727,18 @@ def merge_guest_progress(conn, guest_id, account_visitor_id):
         FROM quiz_attempts WHERE visitor_id = ?
     """, (account_visitor_id, guest_id))
     conn.execute("""
+        INSERT OR IGNORE INTO achievement_unlocks (visitor_id, achievement_id, unlocked_at)
+        SELECT ?, achievement_id, unlocked_at
+        FROM achievement_unlocks WHERE visitor_id = ?
+    """, (account_visitor_id, guest_id))
+    conn.execute("""
         INSERT INTO quiz_generation_usage (visitor_id, usage_date, count)
         SELECT ?, usage_date, count FROM quiz_generation_usage WHERE visitor_id = ?
         ON CONFLICT(visitor_id, usage_date) DO UPDATE
         SET count = MIN(10, quiz_generation_usage.count + excluded.count)
     """, (account_visitor_id, guest_id))
 
+    conn.execute("DELETE FROM achievement_unlocks WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM quiz_attempts WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM quiz_generation_usage WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM article_clicks WHERE visitor_id = ?", (guest_id,))
@@ -657,6 +872,13 @@ def initialise_tracking_database():
 
             CREATE INDEX IF NOT EXISTS idx_clicks_visitor
                 ON article_clicks(visitor_id);
+
+            CREATE TABLE IF NOT EXISTS achievement_unlocks (
+                visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id) ON DELETE CASCADE,
+                achievement_id TEXT NOT NULL,
+                unlocked_at TEXT NOT NULL,
+                PRIMARY KEY (visitor_id, achievement_id)
+            );
 
             CREATE TABLE IF NOT EXISTS xp_transactions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1154,6 +1376,7 @@ def impact():
 @app.route("/profile")
 def profile():
     with get_db() as conn:
+        evaluate_achievements(conn, g.visitor_id)
         articles_read = conn.execute(
             """
             SELECT COUNT(*)
@@ -1190,6 +1413,23 @@ def profile():
         total_xp=total_xp,
         **level_info,
     )
+
+
+@app.route("/achievements")
+def achievements():
+    with get_db() as conn:
+        cards, unlocked_count, total_xp = evaluate_achievements(conn, g.visitor_id)
+    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Secret"]
+    return render_template(
+        "achievements.html",
+        achievements=cards,
+        achievement_categories=categories,
+        unlocked_count=unlocked_count,
+        total_achievements=len(ACHIEVEMENTS),
+        achievement_xp=unlocked_count * ACHIEVEMENT_REWARD,
+        total_xp=total_xp,
+    )
+
 
 # ========================================
 # LEADERBOARD PAGE
@@ -1361,6 +1601,7 @@ def article_quiz(article_id):
                        VALUES (?, ?, 'article_quiz', ?, ?)""",
                     (g.visitor_id, QUIZ_XP, str(article_id), now),
                 )
+                evaluate_achievements(conn, g.visitor_id)
             return {
                 "score": score,
                 "total": len(quiz["questions"]),
@@ -1521,6 +1762,8 @@ def outbound(article_id):
                     now,
                 ),
             )
+
+            evaluate_achievements(conn, visitor_id)
 
         destination = article["url"]
 

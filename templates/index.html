@@ -102,6 +102,13 @@ window.addEventListener("pageshow", updateHomeStats);
             <path d="M9 18h6"></path>
         </svg>
     </a>
+    <a href="/achievements" class="nav-button{{ ' active' if request.path == '/achievements' else '' }}" aria-label="Achievements" title="Achievements">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="15" r="6"></circle>
+            <path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"></path>
+        </svg>
+    </a>
+
 
     <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
         <svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true">

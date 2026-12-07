@@ -2029,3 +2029,174 @@ button:active,
     .floating-goal,
     .floating-goal button { transition: none; }
 }
+
+/* ========================================
+   ACHIEVEMENT SCRAPBOOK
+======================================== */
+.achievement-icon-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+.achievements-main { max-width: 980px; }
+.achievements-heading { text-align: center; }
+.achievements-heading .subtitle { margin-left: auto; margin-right: auto; }
+.achievement-summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 0 0 28px;
+    padding: 20px 24px 28px;
+    border: 3px solid var(--ink);
+    border-radius: 15px;
+    background: #cce8ce;
+    box-shadow: 6px 6px 0 var(--ink);
+}
+.achievement-summary-copy { display: grid; gap: 3px; }
+.achievement-summary-label { font: 700 11px "Fredoka", sans-serif; letter-spacing: .1em; }
+.achievement-summary-copy strong { font: 38px "Lilita One", sans-serif; line-height: 1; }
+.achievement-summary-copy strong span { font-size: 23px; opacity: .55; }
+.achievement-summary-copy small { font-size: 12px; font-weight: 600; }
+.achievement-summary-medal svg { width: 54px; height: 54px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.achievement-progress-track {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 12px;
+    height: 7px;
+    overflow: hidden;
+    border: 1.5px solid var(--ink);
+    border-radius: 99px;
+    background: rgba(255,255,255,.65);
+}
+.achievement-progress-track span { display: block; height: 100%; background: #f28b45; border-right: 1.5px solid var(--ink); transition: width .35s ease; }
+.achievement-book {
+    position: relative;
+    padding: 25px 28px 20px 42px;
+    border: 3px solid var(--ink);
+    border-radius: 12px 17px 14px 12px;
+    background-color: #fff8e9;
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 30px, rgba(91,145,190,.15) 31px, transparent 32px);
+    box-shadow: 9px 9px 0 var(--ink);
+}
+.achievement-book::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 23px;
+    width: 2px;
+    background: rgba(220,91,75,.48);
+}
+.achievement-book-topline, .achievement-book-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: #746956;
+    font: 700 10px "Fredoka", sans-serif;
+    letter-spacing: .09em;
+}
+.achievement-book-topline { padding-bottom: 18px; border-bottom: 2px dashed rgba(80,69,52,.25); }
+.achievement-chapter { padding: 22px 0 24px; border-bottom: 2px dashed rgba(80,69,52,.25); }
+.achievement-chapter:last-of-type { border-bottom: 0; }
+.achievement-chapter-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.achievement-chapter-heading h2 { margin: 0; font: 25px "Lilita One", sans-serif; }
+.achievement-chapter-heading span { color: #766b59; font-size: 12px; font-weight: 700; }
+.achievement-sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 18px 15px; }
+.achievement-sticker {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 112px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 12px 7px 9px;
+    border: 2.5px solid var(--ink);
+    border-radius: 16px 13px 17px 12px;
+    color: var(--ink);
+    background: #f8e4a8;
+    box-shadow: 4px 4px 0 var(--ink);
+    cursor: pointer;
+    transform: rotate(var(--sticker-tilt, 0deg));
+    transition: transform .13s ease, box-shadow .13s ease, filter .13s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+.achievement-sticker:nth-child(4n+1) { --sticker-tilt: -2deg; background: #f8e4a8; }
+.achievement-sticker:nth-child(4n+2) { --sticker-tilt: 1.5deg; background: #cce8ce; }
+.achievement-sticker:nth-child(4n+3) { --sticker-tilt: -1deg; background: #c9e2fa; }
+.achievement-sticker:nth-child(4n) { --sticker-tilt: 2deg; background: #f5cbd5; }
+.achievement-sticker:hover, .achievement-sticker:focus-visible, .achievement-sticker.is-open {
+    z-index: 8;
+    transform: translateY(-4px) rotate(0deg) scale(1.035);
+    box-shadow: 6px 7px 0 var(--ink);
+    outline: none;
+}
+.achievement-sticker:active { transform: translate(2px,2px) rotate(0deg); box-shadow: 1px 1px 0 var(--ink); }
+.achievement-sticker-art { display: grid; width: 57px; height: 57px; place-items: center; }
+.achievement-sticker-art svg { width: 48px; height: 48px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.achievement-sticker.is-locked { background: #e5dfd2; }
+.achievement-sticker.is-locked .achievement-sticker-art svg { color: #080808; filter: grayscale(1) brightness(0); opacity: .95; }
+.achievement-sticker.is-secret .achievement-sticker-art { position: relative; }
+.achievement-sticker.is-secret .achievement-sticker-art::after { content: "?"; position: absolute; right: -4px; top: -5px; display: grid; width: 19px; height: 19px; place-items: center; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff8e9; font: 700 12px "Fredoka", sans-serif; }
+.achievement-sticker-reward { font: 700 9px "Fredoka", sans-serif; letter-spacing: .06em; }
+.achievement-tooltip {
+    position: absolute;
+    z-index: 12;
+    left: 50%;
+    bottom: calc(100% + 11px);
+    display: none;
+    width: 205px;
+    padding: 12px 13px;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background: #fff8e9;
+    box-shadow: 4px 4px 0 var(--ink);
+    color: var(--ink);
+    text-align: left;
+    white-space: normal;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+.achievement-tooltip::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: -7px; width: 11px; height: 11px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); background: #fff8e9; transform: rotate(45deg); }
+.achievement-tooltip strong { display: block; margin-bottom: 5px; font: 18px "Lilita One", sans-serif; }
+.achievement-tooltip span { display: block; font: 12px/1.4 "Fredoka", sans-serif; }
+.achievement-tooltip em { display: block; margin-top: 8px; font: 700 10px "Fredoka", sans-serif; font-style: normal; letter-spacing: .04em; }
+.achievement-sticker:hover .achievement-tooltip,
+.achievement-sticker:focus-visible .achievement-tooltip,
+.achievement-sticker.is-open .achievement-tooltip { display: block; }
+.achievement-book-footer { justify-content: center; padding-top: 18px; text-align: center; }
+.achievement-footnote { margin: 23px 0 0; color: #716958; font-size: 12px; text-align: center; }
+
+@media (max-width: 650px) {
+    .main-nav { gap: 9px; }
+    .main-nav .nav-button { width: 52px; height: 52px; }
+    .main-nav .nav-button svg { width: 28px; height: 28px; }
+    .achievement-book { padding: 20px 14px 18px 30px; }
+    .achievement-book::before { left: 16px; }
+    .achievement-sticker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+    .achievement-sticker { min-height: 100px; }
+    .achievement-sticker-art { width: 50px; height: 50px; }
+    .achievement-sticker-art svg { width: 42px; height: 42px; }
+    .achievement-summary { padding: 17px 18px 27px; }
+    .achievement-progress-track { left: 18px; right: 18px; }
+}
+@media (max-width: 390px) {
+    .main-nav { gap: 7px; }
+    .main-nav .nav-button { width: 46px; height: 46px; border-width: 2px; box-shadow: 3px 3px 0 var(--ink); }
+    .main-nav .nav-button svg { width: 25px; height: 25px; }
+    .achievement-sticker-grid { gap: 12px 8px; }
+    .achievement-sticker { min-height: 92px; }
+    .achievement-sticker-art svg { width: 38px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .achievement-sticker, .achievement-progress-track span { transition: none; }
+}
+.achievement-sticker.is-unlocked:nth-child(4n+1) .achievement-sticker-art svg { color: #a94f16; }
+.achievement-sticker.is-unlocked:nth-child(4n+2) .achievement-sticker-art svg { color: #26744b; }
+.achievement-sticker.is-unlocked:nth-child(4n+3) .achievement-sticker-art svg { color: #28658f; }
+.achievement-sticker.is-unlocked:nth-child(4n) .achievement-sticker-art svg { color: #a53d60; }

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEWSFLASH - Achievements</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if not has_newsflash_account %}
+<div class="account-reminder" id="account-reminder">
+    <span>Save your reading progress across devices.</span>
+    <a href="{{ url_for('account', mode='register') }}">CREATE A FREE ACCOUNT <span aria-hidden="true">→</span></a>
+    <button type="button" class="account-reminder-close" aria-label="Dismiss account reminder" onclick="localStorage.setItem('NEWSFLASH_ACCOUNT_BANNER_DISMISSED','1');this.parentElement.remove()">×</button>
+</div>
+{% endif %}
+
+<div class="background-dots"></div>
+{% include "partials/achievement_icon_sprite.html" %}
+
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg>
+    </a>
+    <a href="/profile" class="nav-button" aria-label="Profile" title="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg>
+    </a>
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg>
+    </a>
+    <a href="/achievements" class="nav-button active" aria-label="Achievements" title="Achievements" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"/></svg>
+    </a>
+    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact">
+        <svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg>
+    </a>
+    <a href="/about" class="nav-button" aria-label="About us" title="About us">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+    </a>
+</nav>
+
+{% include "partials/streak_badge.html" %}
+{% include "partials/flashes.html" %}
+
+<main class="achievements-main">
+    <section class="page-heading achievements-heading">
+        <p class="eyebrow">LITTLE WINS. BIG CURIOSITY.</p>
+        <h1>Your achievements!</h1>
+        <p class="subtitle">A scrapbook of everything you've discovered along the way.</p>
+    </section>
+
+    <section class="achievement-summary" aria-label="Achievement progress">
+        <div class="achievement-summary-copy">
+            <span class="achievement-summary-label">YOUR STICKER COLLECTION</span>
+            <strong>{{ unlocked_count }} <span>/ {{ total_achievements }}</span></strong>
+            <small>{{ achievement_xp }} XP earned from achievements</small>
+        </div>
+        <div class="achievement-summary-medal" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="6"/><path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"/></svg>
+        </div>
+        <div class="achievement-progress-track" role="progressbar" aria-label="Achievements unlocked" aria-valuemin="0" aria-valuemax="{{ total_achievements }}" aria-valuenow="{{ unlocked_count }}">
+            <span style="width: {{ (unlocked_count / total_achievements * 100) if total_achievements else 0 }}%"></span>
+        </div>
+    </section>
+
+    <section class="achievement-book" aria-label="Achievement scrapbook">
+        <div class="achievement-book-topline">
+            <span>NEWSFLASH FIELD JOURNAL</span>
+            <span>VOL. 01 · 50 STICKERS</span>
+        </div>
+        {% for category in achievement_categories %}
+        <section class="achievement-chapter" aria-labelledby="achievement-category-{{ loop.index }}">
+            <div class="achievement-chapter-heading">
+                <h2 id="achievement-category-{{ loop.index }}">{{ category }}</h2>
+                <span>{{ achievements|selectattr('category', 'equalto', category)|selectattr('unlocked')|list|length }} / {{ achievements|selectattr('category', 'equalto', category)|list|length }}</span>
+            </div>
+            <div class="achievement-sticker-grid">
+                {% for achievement in achievements if achievement.category == category %}
+                <button type="button"
+                        class="achievement-sticker {{ 'is-unlocked' if achievement.unlocked else 'is-locked' }} {{ 'is-secret' if achievement.is_secret_locked else '' }}"
+                        aria-expanded="false"
+                        aria-label="{{ achievement.display_name }}. {{ achievement.display_description }}"
+                        data-achievement-sticker>
+                    <span class="achievement-sticker-art" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><use href="#achievement-icon-{{ achievement.icon }}"></use></svg>
+                    </span>
+                    <span class="achievement-sticker-reward">30 XP</span>
+                    <span class="achievement-tooltip" role="tooltip">
+                        <strong>{{ achievement.display_name }}</strong>
+                        <span>{{ achievement.display_description }}</span>
+                        {% if achievement.unlocked %}
+                            <em>UNLOCKED · +30 XP</em>
+                        {% elif not achievement.is_secret_locked %}
+                            <em>{{ achievement.progress }} / {{ achievement.progress_target }}</em>
+                        {% else %}
+                            <em>SECRET · +30 XP</em>
+                        {% endif %}
+                    </span>
+                </button>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+        <div class="achievement-book-footer">KEEP LOOKING. THERE'S ALWAYS ANOTHER STORY.</div>
+    </section>
+    <p class="achievement-footnote">Every sticker is worth 30 XP. Achievements are permanent and can be earned by guest readers or account holders.</p>
+</main>
+
+<footer class="site-footer">LESS SCROLLING. MORE KNOWING.</footer>
+<script>
+(() => {
+    const stickers = [...document.querySelectorAll('[data-achievement-sticker]')];
+    stickers.forEach((sticker) => {
+        sticker.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const wasOpen = sticker.classList.contains('is-open');
+            stickers.forEach((item) => {
+                item.classList.remove('is-open');
+                item.setAttribute('aria-expanded', 'false');
+            });
+            if (!wasOpen) {
+                sticker.classList.add('is-open');
+                sticker.setAttribute('aria-expanded', 'true');
+            }
+        });
+    });
+    document.addEventListener('click', () => {
+        stickers.forEach((item) => {
+            item.classList.remove('is-open');
+            item.setAttribute('aria-expanded', 'false');
+        });
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            stickers.forEach((item) => {
+                item.classList.remove('is-open');
+                item.setAttribute('aria-expanded', 'false');
+            });
+        }
+    });
+})();
+</script>
+<script>
+(() => {
+    const key = 'NEWSFLASH_ACCOUNT_BANNER_DISMISSED';
+    const banner = document.getElementById('account-reminder');
+    if (!banner) return;
+    if (localStorage.getItem(key) === '1') banner.remove();
+    const close = banner.querySelector('.account-reminder-close');
+    if (close) close.addEventListener('click', () => localStorage.setItem(key, '1'));
+})();
+</script>
+</body>
+</html>
