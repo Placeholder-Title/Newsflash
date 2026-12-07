@@ -1,10 +1,14 @@
 import sqlite3
 import secrets
 import os
+import hashlib
+import requests
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+from werkzeug.security import generate_password_hash, check_password_hash
 
 from flask import (
     Flask,
@@ -14,9 +18,20 @@ from flask import (
     g,
     make_response,
     abort,
+    session,
+    flash,
+    url_for,
 )
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_NAME="newsflash_session",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true").lower() == "true",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(
@@ -395,6 +410,107 @@ def build_daily_stats(conn, visitor_id, requested_month=None):
 
 
 # ========================================
+# ACCOUNT AUTHENTICATION
+# ========================================
+
+AUTH_TOKEN_LIFETIME = timedelta(hours=24)
+
+
+def hash_auth_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def send_account_email(recipient, subject, html):
+    """Send transactional email through Resend; credentials stay in Railway variables."""
+    api_key = os.environ.get("RESEND_API_KEY")
+    sender = os.environ.get("MAIL_FROM")
+    if not api_key or not sender:
+        app.logger.error("Email is not configured: set RESEND_API_KEY and MAIL_FROM.")
+        return False
+    try:
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"from": sender, "to": [recipient], "subject": subject, "html": html},
+            timeout=15,
+        )
+        response.raise_for_status()
+        return True
+    except requests.RequestException:
+        app.logger.exception("Could not send NEWSFLASH account email")
+        return False
+
+
+def create_auth_token(conn, user_id, purpose):
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    conn.execute(
+        "DELETE FROM account_tokens WHERE user_id = ? AND purpose = ?",
+        (user_id, purpose),
+    )
+    conn.execute(
+        "INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
+        (hash_auth_token(token), user_id, purpose,
+         (now + AUTH_TOKEN_LIFETIME).isoformat(), now.isoformat()),
+    )
+    return token
+
+
+def account_email_link(endpoint, token):
+    base = os.environ.get("PUBLIC_BASE_URL", request.url_root.rstrip("/"))
+    return base.rstrip("/") + url_for(endpoint, token=token)
+
+
+def merge_guest_progress(conn, guest_id, account_visitor_id):
+    """Merge a device's anonymous history into the account's canonical visitor row."""
+    if not guest_id or guest_id == account_visitor_id:
+        return
+    guest = conn.execute(
+        "SELECT visitor_id FROM visitors WHERE visitor_id = ?", (guest_id,)
+    ).fetchone()
+    if not guest:
+        return
+
+    conn.execute("""
+        INSERT INTO article_clicks (visitor_id, article_id, clicked_at)
+        SELECT ?, article_id, clicked_at FROM article_clicks WHERE visitor_id = ?
+    """, (account_visitor_id, guest_id))
+    conn.execute("""
+        INSERT OR IGNORE INTO visitor_articles (visitor_id, article_id, first_clicked_at)
+        SELECT ?, article_id, first_clicked_at FROM visitor_articles WHERE visitor_id = ?
+    """, (account_visitor_id, guest_id))
+    conn.execute("""
+        INSERT OR IGNORE INTO xp_transactions (visitor_id, amount, reason, reference_id, created_at)
+        SELECT ?, amount, reason, reference_id, created_at FROM xp_transactions WHERE visitor_id = ?
+    """, (account_visitor_id, guest_id))
+
+    conn.execute("DELETE FROM article_clicks WHERE visitor_id = ?", (guest_id,))
+    conn.execute("DELETE FROM visitor_articles WHERE visitor_id = ?", (guest_id,))
+    conn.execute("DELETE FROM xp_transactions WHERE visitor_id = ?", (guest_id,))
+    conn.execute("DELETE FROM visitors WHERE visitor_id = ?", (guest_id,))
+
+
+def auth_csrf_token():
+    if "auth_csrf" not in session:
+        session["auth_csrf"] = secrets.token_urlsafe(24)
+    return session["auth_csrf"]
+
+
+def valid_auth_csrf():
+    supplied = request.form.get("csrf_token", "")
+    expected = session.get("auth_csrf", "")
+    return bool(supplied and expected and secrets.compare_digest(supplied, expected))
+
+
+@app.context_processor
+def inject_account_context():
+    return {
+        "authenticated_user": getattr(g, "authenticated_user", None),
+        "auth_csrf_token": auth_csrf_token,
+    }
+
+
+# ========================================
 # DATABASE
 # ========================================
 
@@ -415,6 +531,28 @@ def initialise_tracking_database():
                 visitor_id TEXT PRIMARY KEY,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password_hash TEXT NOT NULL,
+                primary_visitor_id TEXT NOT NULL UNIQUE,
+                email_verified_at TEXT,
+                auth_version INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (primary_visitor_id) REFERENCES visitors(visitor_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS account_tokens (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                purpose TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_account_tokens_user_purpose
+                ON account_tokens(user_id, purpose);
 
             CREATE TABLE IF NOT EXISTS article_clicks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -533,49 +671,240 @@ def identify_visitor():
     if request.endpoint == "static":
         return
 
-    visitor_id = request.cookies.get(COOKIE_NAME)
+    cookie_visitor_id = request.cookies.get(COOKIE_NAME)
+    valid_cookie = bool(
+        cookie_visitor_id
+        and len(cookie_visitor_id) == 32
+        and not any(c not in "0123456789abcdef" for c in cookie_visitor_id)
+    )
+    visitor_id = cookie_visitor_id if valid_cookie else secrets.token_hex(16)
+    g.new_visitor = not valid_cookie
+    g.force_visitor_cookie = not valid_cookie
+    g.authenticated_user = None
 
-    # Only accept IDs in the format we generate.
-    if (
-        not visitor_id
-        or len(visitor_id) != 32
-        or any(c not in "0123456789abcdef" for c in visitor_id)
-    ):
-        visitor_id = secrets.token_hex(16)
-        g.new_visitor = True
-    else:
-        g.new_visitor = False
+    user_id = session.get("user_id")
+    if user_id:
+        with get_db() as conn:
+            user = conn.execute(
+                "SELECT id, email, primary_visitor_id, auth_version, email_verified_at FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            if (not user or not user["email_verified_at"]
+                    or user["auth_version"] != session.get("auth_version")):
+                session.clear()
+            else:
+                conn.execute(
+                    "INSERT OR IGNORE INTO visitors (visitor_id, created_at) VALUES (?, ?)",
+                    (visitor_id, datetime.now(timezone.utc).isoformat()),
+                )
+                merge_guest_progress(conn, visitor_id, user["primary_visitor_id"])
+                visitor_id = user["primary_visitor_id"]
+                g.force_visitor_cookie = cookie_visitor_id != visitor_id
+                g.authenticated_user = {"id": user["id"], "email": user["email"]}
 
     g.visitor_id = visitor_id
-
     with get_db() as conn:
         conn.execute(
-            """
-            INSERT OR IGNORE INTO visitors (visitor_id, created_at)
-            VALUES (?, ?)
-            """,
-            (
-                visitor_id,
-                datetime.now(timezone.utc).isoformat(),
-            ),
+            "INSERT OR IGNORE INTO visitors (visitor_id, created_at) VALUES (?, ?)",
+            (visitor_id, datetime.now(timezone.utc).isoformat()),
         )
     ensure_display_name(visitor_id)
 
 
 @app.after_request
 def save_visitor_cookie(response):
-    if getattr(g, "new_visitor", False):
+    if getattr(g, "new_visitor", False) or getattr(g, "force_visitor_cookie", False):
         response.set_cookie(
             COOKIE_NAME,
             g.visitor_id,
             max_age=COOKIE_MAX_AGE,
             httponly=True,
             samesite="Lax",
-            secure=request.is_secure,
+            secure=app.config["SESSION_COOKIE_SECURE"],
             path="/",
         )
 
     return response
+
+
+# ========================================
+# ACCOUNT ROUTES
+# ========================================
+
+@app.route("/account", methods=["GET", "POST"])
+def account():
+    if request.method == "GET":
+        return render_template("account.html", mode=request.args.get("mode", "login"))
+    if not valid_auth_csrf():
+        abort(400)
+
+    if g.authenticated_user:
+        flash("You are already signed in. Sign out before switching accounts.", "error")
+        return redirect(url_for("account"))
+
+    action = request.form.get("action")
+    if action == "register":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(email) > 254 or "@" not in email:
+            flash("Enter a valid email address.", "error")
+            return redirect(url_for("account", mode="register"))
+        if len(password) < 10:
+            flash("Your password must be at least 10 characters long.", "error")
+            return redirect(url_for("account", mode="register"))
+        if password != confirm:
+            flash("Those passwords don't match.", "error")
+            return redirect(url_for("account", mode="register"))
+
+        now = datetime.now(timezone.utc).isoformat()
+        with get_db() as conn:
+            existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+            if existing:
+                flash("An account with that email already exists. Try signing in or resetting your password.", "error")
+                return redirect(url_for("account"))
+            cursor = conn.execute(
+                "INSERT INTO users (email, password_hash, primary_visitor_id, created_at) VALUES (?, ?, ?, ?)",
+                (email, generate_password_hash(password, method="scrypt"), g.visitor_id, now),
+            )
+            user_id = cursor.lastrowid
+            token = create_auth_token(conn, user_id, "verify_email")
+
+        link = account_email_link("verify_email", token)
+        sent = send_account_email(
+            email,
+            "Verify your NEWSFLASH account",
+            f"<div style='font-family:Arial,sans-serif;line-height:1.6'><h2>Welcome to NEWSFLASH!</h2><p>Confirm your email address to secure your account and sync your reading progress across devices.</p><p><a href='{link}' style='display:inline-block;padding:12px 18px;background:#ff9b45;color:#171717;text-decoration:none;border:2px solid #171717;font-weight:bold'>Verify email address</a></p><p>This link expires in 24 hours. If you did not create this account, you can ignore this email.</p></div>",
+        )
+        if sent:
+            flash("Account created! Check your inbox for the verification link.", "success")
+        else:
+            flash("Your account was created, but the verification email could not be sent. Configure RESEND_API_KEY and MAIL_FROM in Railway, then request another verification email.", "error")
+        return redirect(url_for("account", mode="login"))
+
+    if action == "login":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        with get_db() as conn:
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user or not check_password_hash(user["password_hash"], password):
+                flash("Email or password is incorrect.", "error")
+                return redirect(url_for("account"))
+            if not user["email_verified_at"]:
+                flash("Please verify your email before signing in. You can request a new verification link below.", "error")
+                return redirect(url_for("account", mode="login"))
+            merge_guest_progress(conn, g.visitor_id, user["primary_visitor_id"])
+        session.clear()
+        session.permanent = True
+        session["user_id"] = user["id"]
+        session["auth_version"] = user["auth_version"]
+        g.visitor_id = user["primary_visitor_id"]
+        g.force_visitor_cookie = True
+        g.authenticated_user = {"id": user["id"], "email": user["email"]}
+        return redirect(url_for("profile"))
+
+    flash("Please try again.", "error")
+    return redirect(url_for("account"))
+
+
+@app.route("/verify-email/<token>")
+def verify_email(token):
+    token_hash = hash_auth_token(token)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        record = conn.execute(
+            "SELECT t.user_id, t.expires_at, u.primary_visitor_id, u.auth_version, u.email FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.purpose = 'verify_email'",
+            (token_hash,),
+        ).fetchone()
+        if not record or record["expires_at"] < now:
+            flash("That verification link is invalid or has expired. Request a new one.", "error")
+            return redirect(url_for("account"))
+        conn.execute("UPDATE users SET email_verified_at = ? WHERE id = ?", (now, record["user_id"]))
+        conn.execute("DELETE FROM account_tokens WHERE token_hash = ?", (token_hash,))
+        merge_guest_progress(conn, g.visitor_id, record["primary_visitor_id"])
+    session.clear()
+    session.permanent = True
+    session["user_id"] = record["user_id"]
+    session["auth_version"] = record["auth_version"]
+    g.visitor_id = record["primary_visitor_id"]
+    g.force_visitor_cookie = True
+    g.authenticated_user = {"id": record["user_id"], "email": record["email"]}
+    flash("Email verified! Your NEWSFLASH account is ready.", "success")
+    return redirect(url_for("profile"))
+
+
+@app.route("/resend-verification", methods=["POST"])
+def resend_verification():
+    if not valid_auth_csrf():
+        abort(400)
+    email = request.form.get("email", "").strip().lower()
+    with get_db() as conn:
+        user = conn.execute("SELECT id, email_verified_at FROM users WHERE email = ?", (email,)).fetchone()
+        if user and not user["email_verified_at"]:
+            token = create_auth_token(conn, user["id"], "verify_email")
+            link = account_email_link("verify_email", token)
+            send_account_email(email, "Verify your NEWSFLASH account", f"<p>Verify your NEWSFLASH account: <a href='{link}'>Confirm email address</a></p><p>This link expires in 24 hours.</p>")
+    flash("If an unverified account exists for that address, a new verification email has been sent.", "success")
+    return redirect(url_for("account"))
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "GET":
+        return render_template("account.html", mode="forgot")
+    if not valid_auth_csrf():
+        abort(400)
+    email = request.form.get("email", "").strip().lower()
+    with get_db() as conn:
+        user = conn.execute("SELECT id FROM users WHERE email = ? AND email_verified_at IS NOT NULL", (email,)).fetchone()
+        if user:
+            token = create_auth_token(conn, user["id"], "reset_password")
+            link = account_email_link("reset_password", token)
+            send_account_email(email, "Reset your NEWSFLASH password", f"<p>We received a request to reset your NEWSFLASH password.</p><p><a href='{link}'>Choose a new password</a></p><p>This link expires in 24 hours. If you did not request this, ignore this email.</p>")
+    flash("If a verified account exists for that address, a password-reset email has been sent.", "success")
+    return redirect(url_for("account"))
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    token_hash = hash_auth_token(token)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        record = conn.execute("SELECT user_id, expires_at FROM account_tokens WHERE token_hash = ? AND purpose = 'reset_password'", (token_hash,)).fetchone()
+    if not record or record["expires_at"] < now:
+        flash("That password-reset link is invalid or has expired.", "error")
+        return redirect(url_for("account"))
+    if request.method == "GET":
+        return render_template("account.html", mode="reset", reset_token=token)
+    if not valid_auth_csrf():
+        abort(400)
+    password = request.form.get("password", "")
+    confirm = request.form.get("confirm_password", "")
+    if len(password) < 10 or password != confirm:
+        flash("Use a password of at least 10 characters and make sure both entries match.", "error")
+        return redirect(url_for("reset_password", token=token))
+    with get_db() as conn:
+        conn.execute("UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?", (generate_password_hash(password, method="scrypt"), record["user_id"]))
+        conn.execute("DELETE FROM account_tokens WHERE user_id = ?", (record["user_id"],))
+    session.clear()
+    flash("Your password has been changed. Please sign in again.", "success")
+    return redirect(url_for("account"))
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    if not valid_auth_csrf():
+        abort(400)
+    session.clear()
+    fresh_id = secrets.token_hex(16)
+    with get_db() as conn:
+        conn.execute("INSERT INTO visitors (visitor_id, created_at) VALUES (?, ?)", (fresh_id, datetime.now(timezone.utc).isoformat()))
+    g.visitor_id = fresh_id
+    g.force_visitor_cookie = True
+    g.authenticated_user = None
+    ensure_display_name(fresh_id)
+    flash("You have been signed out.", "success")
+    return redirect(url_for("index"))
 
 
 # ========================================

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEWSFLASH - Your account</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="background-dots"></div>
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+    <a class="account-link" href="/account">{% if authenticated_user %}ACCOUNT{% else %}SIGN IN{% endif %}</a>
+</header>
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg></a>
+    <a href="/profile" class="nav-button" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg></a>
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg></a>
+    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact"><svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg></a>
+</nav>
+<main class="account-main">
+    <section class="page-heading">
+        <p class="eyebrow">YOUR NEWSFLASH IDENTITY</p>
+        <h1>Your account!</h1>
+        <p class="subtitle">One reader identity. All your devices.</p>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="account-messages" aria-live="polite">
+          {% for category, message in messages %}<p class="account-message {{ category }}">{{ message }}</p>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if authenticated_user %}
+      <section class="account-panel">
+        <p class="eyebrow">SIGNED IN</p>
+        <h2>{{ authenticated_user.email }}</h2>
+        <p>Your reading progress is synced to this account. Sign in on another device to pick up where you left off.</p>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <button class="account-submit secondary" type="submit">SIGN OUT</button>
+        </form>
+      </section>
+    {% elif mode == 'register' %}
+      <section class="account-panel">
+        <p class="eyebrow">JOIN THE NEWSFLASH CROWD</p>
+        <h2>Create your account</h2>
+        <p>Your generated username and existing guest progress will be kept when you register.</p>
+        <form method="post" action="{{ url_for('account') }}" class="account-form">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <input type="hidden" name="action" value="register">
+          <label for="register-email">Email address</label>
+          <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+          <label for="register-password">Password</label>
+          <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+          <label for="confirm-password">Confirm password</label>
+          <input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="10" required>
+          <button class="account-submit" type="submit">CREATE ACCOUNT</button>
+        </form>
+        <p class="account-switch">Already have an account? <a href="{{ url_for('account') }}">Sign in</a>.</p>
+      </section>
+    {% elif mode == 'forgot' %}
+      <section class="account-panel">
+        <p class="eyebrow">ACCOUNT RECOVERY</p>
+        <h2>Reset your password</h2>
+        <p>We'll email you a password-reset link if a verified account exists for that address.</p>
+        <form method="post" class="account-form">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <label for="forgot-email">Email address</label>
+          <input id="forgot-email" name="email" type="email" autocomplete="email" required>
+          <button class="account-submit" type="submit">SEND RESET LINK</button>
+        </form>
+        <p class="account-switch"><a href="{{ url_for('account') }}">Back to sign in</a></p>
+      </section>
+    {% elif mode == 'reset' %}
+      <section class="account-panel">
+        <p class="eyebrow">ACCOUNT RECOVERY</p>
+        <h2>Choose a new password</h2>
+        <form method="post" class="account-form">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <label for="new-password">New password</label>
+          <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+          <label for="new-password-confirm">Confirm new password</label>
+          <input id="new-password-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="10" required>
+          <button class="account-submit" type="submit">UPDATE PASSWORD</button>
+        </form>
+      </section>
+    {% else %}
+      <section class="account-panel">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h2>Sign in</h2>
+        <p>Use the same account on your laptop, phone and anywhere else.</p>
+        <form method="post" action="{{ url_for('account') }}" class="account-form">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <input type="hidden" name="action" value="login">
+          <label for="login-email">Email address</label>
+          <input id="login-email" name="email" type="email" autocomplete="email" required>
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          <button class="account-submit" type="submit">SIGN IN</button>
+        </form>
+        <p class="account-switch"><a href="{{ url_for('account', mode='forgot') }}">Forgot password?</a></p>
+        <div class="account-divider"></div>
+        <p class="account-switch">New to NEWSFLASH? <a href="{{ url_for('account', mode='register') }}">Create an account</a>.</p>
+        <form method="post" action="{{ url_for('resend_verification') }}" class="resend-form">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <label for="resend-email">Need another verification email?</label>
+          <div class="resend-row"><input id="resend-email" name="email" type="email" placeholder="Your email address" required><button type="submit">RESEND</button></div>
+        </form>
+      </section>
+    {% endif %}
+</main>
+</body>
+</html>

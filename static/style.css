@@ -1536,3 +1536,57 @@ footer p {
 .main-nav .nav-button .impact-nav-icon {
     stroke-width: 1.8;
 }
+
+/* ========================================
+   ACCOUNT ACCESS AND AUTHENTICATION
+======================================== */
+.account-link {
+    align-self: flex-end;
+    margin: -2px max(0px, calc((100vw - 900px) / 2)) 0 0;
+    padding: 7px 13px;
+    border: 2px solid var(--ink);
+    background: var(--paper, #fffaf0);
+    box-shadow: 3px 3px 0 var(--ink);
+    color: var(--ink);
+    font: 13px "Lilita One", sans-serif;
+    letter-spacing: .5px;
+    text-decoration: none;
+}
+.account-link:hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--ink); }
+.account-main { max-width: 560px; }
+.account-panel {
+    padding: 28px;
+    background: var(--paper, #fffaf0);
+    border: var(--border);
+    box-shadow: var(--shadow);
+}
+.account-panel h2 { margin: 0 0 9px; font: 30px "Lilita One", sans-serif; }
+.account-panel > p:not(.eyebrow) { line-height: 1.5; }
+.account-form { display: flex; flex-direction: column; gap: 9px; margin-top: 22px; }
+.account-form label, .resend-form label { margin-top: 5px; font-weight: 700; }
+.account-form input, .resend-row input {
+    width: 100%; min-width: 0; padding: 12px 13px;
+    border: 2px solid var(--ink); border-radius: 3px;
+    background: #fff; color: var(--ink); font: 16px "Fredoka", sans-serif;
+}
+.account-submit, .resend-row button {
+    margin-top: 12px; padding: 13px 16px;
+    border: 3px solid var(--ink); border-radius: 3px;
+    background: var(--orange); box-shadow: 4px 4px 0 var(--ink);
+    color: var(--ink); cursor: pointer; font: 17px "Lilita One", sans-serif;
+}
+.account-submit.secondary { background: #f1e5d3; }
+.account-switch { margin: 18px 0 0; text-align: center; }
+.account-switch a { color: var(--ink); font-weight: 700; }
+.account-divider { height: 2px; margin: 22px 0; background: var(--ink); opacity: .15; }
+.resend-form { margin-top: 20px; font-size: 13px; }
+.resend-row { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
+.resend-row button { margin: 0; padding: 8px 12px; font-size: 13px; }
+.account-messages { margin-bottom: 18px; }
+.account-message { padding: 12px 15px; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); background: #dce8c9; }
+.account-message.error { background: #f6c9a8; }
+@media (max-width: 600px) {
+    .account-link { margin-right: 4px; }
+    .account-panel { padding: 21px 17px; }
+    .resend-row { flex-direction: column; }
+}

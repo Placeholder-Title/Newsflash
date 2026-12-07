@@ -53,3 +53,9 @@ Currently in the initial planning and development phase.
 - [ ] Generate automated daily editions.
 - [ ] Build website frontend.
 - [ ] Deploy the platform.
+
+## Accounts and email verification
+
+NEWSFLASH supports anonymous reading and optional email/password accounts. Email verification is required before sign-in. When a reader registers, their current generated username and progress become the account's canonical identity. When they sign in on another device, that device's guest progress is merged into the account, with duplicate article reads and XP transactions deduplicated.
+
+See [README-ACCOUNTS.md](README-ACCOUNTS.md) for Railway environment variables, Resend email setup, account routes, and deployment notes.
