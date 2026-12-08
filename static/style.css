@@ -2639,3 +2639,6 @@ button:active,
 .newsflash-debug-feedback{min-height:1.3em;margin:10px 0 0;font-weight:700}
 .newsflash-debug-panel button:disabled{opacity:.55;cursor:wait}
 @media(max-width:600px){.newsflash-debug-panel{padding:16px}.newsflash-debug-reset{align-items:flex-start;flex-direction:column}}
+
+/* NEWSFLASH administrator identity badge */
+.admin-badge{display:inline-flex;align-items:center;vertical-align:middle;margin-left:7px;padding:3px 7px;border:2px solid #211d18;border-radius:4px;background:#f4c96b;color:#211d18;font-family:"Fredoka",sans-serif;font-size:.68rem;font-weight:800;letter-spacing:.08em;line-height:1.1;box-shadow:2px 2px 0 #211d18}
