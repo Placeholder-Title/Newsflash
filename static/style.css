@@ -2622,3 +2622,20 @@ button:active,
 .username-reroll:disabled{opacity:.6;cursor:wait}
 .username-reroll.is-loading svg{animation:username-reroll-spin .7s linear infinite}
 @keyframes username-reroll-spin{to{transform:rotate(360deg)}}
+
+/* Private developer tools — only rendered for the shloke account */
+.newsflash-debug-panel{margin:28px 0;padding:22px 24px;background:#e9e3f5;border:3px solid var(--ink,#211d18);box-shadow:6px 6px 0 var(--ink,#211d18);border-radius:4px}
+.newsflash-debug-heading h2{margin:5px 0;font-family:"Lilita One",sans-serif;font-size:1.65rem}
+.newsflash-debug-heading p,.newsflash-debug-reset p{margin:5px 0 14px}
+.newsflash-debug-tag{display:inline-block;padding:4px 9px;background:#d2c4ed;border:2px solid var(--ink,#211d18);font-size:.72rem;font-weight:800;letter-spacing:.08em}
+.newsflash-debug-grants label{display:block;margin:12px 0 7px;font-weight:700}
+.newsflash-debug-controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.newsflash-debug-controls input{width:125px;min-width:0;padding:10px;border:2px solid var(--ink,#211d18);border-radius:7px;font:inherit;background:#fffaf0}
+.newsflash-debug-controls button,.newsflash-debug-reset button{padding:10px 14px;border:2px solid var(--ink,#211d18);border-radius:7px;background:#f6d6b9;color:var(--ink,#211d18);font:700 .95rem "Fredoka",sans-serif;cursor:pointer}
+.newsflash-debug-controls button:hover,.newsflash-debug-reset button:hover{transform:translateY(-2px);box-shadow:2px 3px 0 var(--ink,#211d18)}
+.newsflash-debug-reset{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;padding-top:15px;border-top:2px dashed #82769a}
+.newsflash-debug-reset p{max-width:570px;margin-bottom:0;font-size:.9rem}
+.newsflash-debug-reset button{background:#f2b8a8}
+.newsflash-debug-feedback{min-height:1.3em;margin:10px 0 0;font-weight:700}
+.newsflash-debug-panel button:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){.newsflash-debug-panel{padding:16px}.newsflash-debug-reset{align-items:flex-start;flex-direction:column}}
