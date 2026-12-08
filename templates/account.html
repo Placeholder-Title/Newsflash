@@ -54,6 +54,21 @@
         <h2>{{ authenticated_user.username }}</h2>
         <p class="account-email">{{ authenticated_user.email }}</p>
         <p>Your reading progress is synced to this account. Sign in on another device to pick up where you left off.</p>
+        <div class="account-divider"></div>
+        <h3 class="username-change-title">Change your username</h3>
+        <p>Fancy a different name? You can change it once every 30 days. Your old username becomes available for someone else to use.</p>
+        <form method="post" action="{{ url_for('account') }}" class="account-form username-change-form">
+          <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+          <input type="hidden" name="action" value="change_username">
+          <label for="change-username">New username</label>
+          <input id="change-username" name="username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" value="{{ authenticated_user.username }}" required {% if not username_change_available %}disabled{% endif %}>
+          <small>3–20 characters. Letters, numbers and underscores only. Must be unique and pass the community name rules.</small>
+          {% if username_change_available %}
+            <button class="account-submit" type="submit">UPDATE USERNAME</button>
+          {% else %}
+            <p class="username-change-countdown">You can change your username again on <strong>{{ username_change_date }}</strong>.</p>
+          {% endif %}
+        </form>
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
           <button class="account-submit secondary" type="submit">SIGN OUT</button>
