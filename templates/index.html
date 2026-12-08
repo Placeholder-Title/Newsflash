@@ -413,6 +413,9 @@ document.querySelectorAll(".read-button").forEach((button) => {
         const card = button.closest(".article-card");
         const marker = card && card.querySelector(".read-status");
         if (marker) { marker.hidden = false; card.classList.add("article-is-read"); }
+        const readIds = new Set([...document.querySelectorAll(".article-card.article-is-read")].map(item => Number(item.dataset.articleId)));
+        if (card) readIds.add(Number(card.dataset.articleId));
+        updateEditionProgress(readIds);
     });
 });
 {% endif %}
