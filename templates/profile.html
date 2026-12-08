@@ -133,6 +133,9 @@
             <span class="cosmetic-nameplate nameplate-{{ cosmetics.nameplate.pattern }}" style="--plate-bg: {{ cosmetics.nameplate.background }}; --plate-fg: {{ cosmetics.nameplate.foreground }};">
                 <span class="cosmetic-username">{{ display_name }}</span>
             </span>
+            {% if is_admin %}
+                <span class="admin-badge" title="NEWSFLASH administrator">ADMIN</span>
+            {% endif %}
         </h2>
         <p class="profile-note">
             Your personal NEWSFLASH username.
