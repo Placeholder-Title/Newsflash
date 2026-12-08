@@ -185,6 +185,34 @@ window.addEventListener("pageshow", updateHomeStats);
 
     <section class="articles">
 
+        {% if loop.index == 1 %}
+        <section class="feed-tools" aria-label="Explore today's edition">
+        <div class="edition-progress" aria-live="polite">
+            <div class="edition-progress-copy">
+                <span class="eyebrow">YOUR DAILY DISCOVERY</span>
+                <strong id="edition-progress-label">0 of {{ articles|length }} stories explored</strong>
+            </div>
+            <div class="edition-progress-track" role="progressbar" aria-label="Stories explored today" aria-valuemin="0" aria-valuemax="{{ articles|length }}" aria-valuenow="0" id="edition-progress-bar">
+                <span id="edition-progress-fill"></span>
+            </div>
+        </div>
+        <div class="feed-filter-heading">
+            <span class="eyebrow">PICK YOUR RABBIT HOLE</span>
+            <a class="saved-stories-link" href="{{ url_for('saved_stories') if is_signed_in else url_for('account', mode='register') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4v-17Z"/></svg>
+                SAVED STORIES
+            </a>
+        </div>
+        <div class="category-filters" role="group" aria-label="Filter stories by category">
+            <button type="button" class="category-filter is-active" data-category-filter="all" aria-pressed="true">ALL <span>{{ articles|length }}</span></button>
+            {% for category in articles|map(attribute='category')|unique|sort %}
+            <button type="button" class="category-filter" data-category-filter="{{ category|lower }}" aria-pressed="false">{{ category|upper }} <span>{{ articles|selectattr('category', 'equalto', category)|list|length }}</span></button>
+            {% endfor %}
+        </div>
+        <p class="filter-result-count" id="filter-result-count" aria-live="polite">Showing {{ articles|length }} stories</p>
+        </section>
+        {% endif %}
+
         {% for article in articles %}
 
         <article class="article-card card-{{ (loop.index0 % 4) + 1 }}" data-article-id="{{ article.id }}" data-category="{{ article.category|lower }}">
@@ -258,33 +286,7 @@ window.addEventListener("pageshow", updateHomeStats);
 
         </article>
 
-        {% if loop.index == 1 %}
-        <section class="feed-tools" aria-label="Explore today's edition">
-        <div class="edition-progress" aria-live="polite">
-            <div class="edition-progress-copy">
-                <span class="eyebrow">YOUR DAILY DISCOVERY</span>
-                <strong id="edition-progress-label">0 of {{ articles|length }} stories explored</strong>
-            </div>
-            <div class="edition-progress-track" role="progressbar" aria-label="Stories explored today" aria-valuemin="0" aria-valuemax="{{ articles|length }}" aria-valuenow="0" id="edition-progress-bar">
-                <span id="edition-progress-fill"></span>
-            </div>
-        </div>
-        <div class="feed-filter-heading">
-            <span class="eyebrow">PICK YOUR RABBIT HOLE</span>
-            <a class="saved-stories-link" href="{{ url_for('saved_stories') if is_signed_in else url_for('account', mode='register') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4v-17Z"/></svg>
-                SAVED STORIES
-            </a>
-        </div>
-        <div class="category-filters" role="group" aria-label="Filter stories by category">
-            <button type="button" class="category-filter is-active" data-category-filter="all" aria-pressed="true">ALL <span>{{ articles|length }}</span></button>
-            {% for category in articles|map(attribute='category')|unique|sort %}
-            <button type="button" class="category-filter" data-category-filter="{{ category|lower }}" aria-pressed="false">{{ category|upper }} <span>{{ articles|selectattr('category', 'equalto', category)|list|length }}</span></button>
-            {% endfor %}
-        </div>
-        <p class="filter-result-count" id="filter-result-count" aria-live="polite">Showing {{ articles|length }} stories</p>
-        </section>
-        {% endif %}
+
 
         {% else %}
 
