@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saved Stories — NEWSFLASH</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta name="newsflash-csrf" content="{{ auth_csrf_token() }}">
+</head>
+<body>
+<div class="background-dots"></div>
+<header class="site-header">
+    <a href="/" class="masthead">NEWSFLASH</a>
+    <p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p>
+</header>
+<nav class="main-nav" aria-label="Main navigation">
+    <a href="/" class="nav-button" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg></a>
+    <a href="/profile" class="nav-button" aria-label="Profile" title="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg></a>
+    <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></svg></a>
+    <a href="/achievements" class="nav-button" aria-label="Achievements" title="Achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="m8 10-2-7 6 3 6-3-2 7M12 12v6M9.5 15h5"/></svg></a>
+    <a href="/customise" class="nav-button customise-nav-button" aria-label="Customise" title="Customise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2 2 0 0 0-2 2c0 .7.36 1.35.94 1.72L12 7.5 3 15v2h18v-2L12 7.5"/></svg></a>
+    <a href="/about" class="nav-button" aria-label="About us" title="About us"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></a>
+</nav>
+<main>
+    <section class="page-heading">
+        <p class="eyebrow">YOUR PERSONAL READING PILE</p>
+        <h1>Saved stories!</h1>
+        <p class="subtitle">Interesting things you meant to come back to. No rush.</p>
+        <p class="saved-count">{{ saved_articles|length }} {{ 'story' if saved_articles|length == 1 else 'stories' }} tucked away</p>
+    </section>
+
+    <section class="articles saved-articles" id="saved-articles">
+    {% for article in saved_articles %}
+        <article class="article-card card-{{ (loop.index0 % 4) + 1 }}" data-saved-article="{{ article.article_id }}">
+            <div class="article-topline">
+                <span class="article-number">SAVED STORY</span>
+                <div class="article-topline-right"><span class="article-date">{{ article.published_at or 'Date unavailable' }}</span></div>
+            </div>
+            <div class="article-content">
+                <div class="article-meta-row">
+                    <div class="meta">{{ article.source_names or 'Unknown source' }}</div>
+                    <span class="article-category">{{ article.category or 'General' }}</span>
+                </div>
+                <h2>{{ article.title }}</h2>
+                <p class="summary">{{ article.summary or 'Open the original story to read more.' }}</p>
+                {% if article.why_important %}
+                <section class="why-important" aria-label="Why this is important">
+                    <h3>WHY THIS IS IMPORTANT</h3>
+                    <p style="white-space: pre-line;">{{ article.why_important }}</p>
+                </section>
+                {% endif %}
+                <div class="article-footer">
+                    <span class="source-label">READY WHEN YOU ARE</span>
+                    <div class="article-actions">
+                        <button class="bookmark-button is-saved" type="button" data-remove-saved="{{ article.article_id }}" aria-label="Remove saved story" aria-pressed="true">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4v-17Z"/></svg><span>SAVED</span>
+                        </button>
+                        <a class="read-button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">READ STORY <span>↗</span></a>
+                    </div>
+                </div>
+            </div>
+        </article>
+    {% else %}
+        <div class="empty-state">
+            <h2>Nothing in the pile. Yet.</h2>
+            <p>Tap SAVE on any story that catches your eye, and it'll be waiting here.</p>
+            <a class="read-button" href="/">BACK TO TODAY'S STORIES <span>↗</span></a>
+        </div>
+    {% endfor %}
+    </section>
+    <footer><p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p><p>Your saved list stays yours, even when the daily edition changes.</p></footer>
+</main>
+<script>
+(() => {
+    const csrf = document.querySelector('meta[name="newsflash-csrf"]')?.content || "";
+    document.querySelectorAll("[data-remove-saved]").forEach(button => {
+        button.addEventListener("click", async () => {
+            if (button.disabled) return;
+            button.disabled = true;
+            const card = button.closest("[data-saved-article]");
+            try {
+                const response = await fetch("/api/saved/" + button.dataset.removeSaved, {
+                    method: "DELETE", headers: {"X-CSRF-Token": csrf}
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || "Could not remove this story.");
+                card?.classList.add("saved-removing");
+                window.setTimeout(() => {
+                    card?.remove();
+                    const remaining = document.querySelectorAll("[data-saved-article]").length;
+                    const count = document.querySelector(".saved-count");
+                    if (count) count.textContent = remaining + (remaining === 1 ? " story tucked away" : " stories tucked away");
+                    if (!remaining) window.location.reload();
+                }, 180);
+            } catch (error) {
+                alert(error.message);
+                button.disabled = false;
+            }
+        });
+    });
+    document.querySelectorAll(".article-card").forEach((card, index) => {
+        card.style.setProperty("--card-order", index);
+        card.classList.add("is-visible");
+    });
+})();
+</script>
+</body>
+</html>
