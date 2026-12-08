@@ -42,7 +42,6 @@
             <circle cx="12" cy="8" r="4"></circle>
             <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
         </svg>
-        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
     </a>
 
     <a href="/leaderboard" class="nav-button active" aria-label="Leaderboard" title="Leaderboard">
@@ -81,6 +80,14 @@
         <p class="subtitle">May the most curious minds prevail.</p>
     </section>
 
+    {% if not authenticated_user %}
+    <section class="leaderboard-signup-callout">
+        <p class="eyebrow">YOUR IMPACT STARTS HERE</p>
+        <h2>Want to make your own impact?</h2>
+        <p>Create a free NEWSFLASH account to earn XP, unlock achievements and join the leaderboard.</p>
+        <a href="{{ url_for('account', mode='register') }}">CREATE A FREE NEWSFLASH ACCOUNT <span aria-hidden="true">→</span></a>
+    </section>
+    {% endif %}
     <section class="leaderboard-card">
         <div class="leaderboard-title">
             <div>

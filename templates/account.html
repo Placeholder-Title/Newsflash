@@ -51,7 +51,8 @@
     {% if authenticated_user %}
       <section class="account-panel">
         <p class="eyebrow">SIGNED IN</p>
-        <h2>{{ authenticated_user.email }}</h2>
+        <h2>{{ authenticated_user.username }}</h2>
+        <p class="account-email">{{ authenticated_user.email }}</p>
         <p>Your reading progress is synced to this account. Sign in on another device to pick up where you left off.</p>
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
@@ -62,10 +63,17 @@
       <section class="account-panel">
         <p class="eyebrow">JOIN THE NEWSFLASH CROWD</p>
         <h2>Create your account</h2>
-        <p>Your generated username and existing guest progress will be kept when you register.</p>
+        <p>Choose a unique username or let NEWSFLASH generate one for you.</p>
         <form method="post" action="{{ url_for('account') }}" class="account-form">
           <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
           <input type="hidden" name="action" value="register">
+          <fieldset class="username-choice">
+            <legend>Your NEWSFLASH username</legend>
+            <label class="username-option"><input type="radio" name="username_mode" value="auto" checked> Generate one for me</label>
+            <label class="username-option"><input type="radio" name="username_mode" value="custom"> I'll choose my own</label>
+            <input id="register-username" name="username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" placeholder="YourUsername" disabled autocomplete="username">
+            <small>3–20 characters. Letters, numbers and underscores only. Usernames are unique and checked against reserved and inappropriate terms.</small>
+          </fieldset>
           <label for="register-email">Email address</label>
           <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
           <label for="register-password">Password</label>
@@ -129,5 +137,14 @@
 </main>
 {% include "partials/floating_daily_goals.html" %}
 <script>(()=>{const b=document.getElementById("account-reminder");if(b&&localStorage.getItem("NEWSFLASH_ACCOUNT_REMINDER_DISMISSED")==="1")b.remove()})();</script>
+<script>
+(() => {
+ const radios = [...document.querySelectorAll('input[name="username_mode"]')];
+ const field = document.getElementById('register-username');
+ if (!field) return;
+ const update = () => { const custom = document.querySelector('input[name="username_mode"]:checked')?.value === 'custom'; field.disabled = !custom; field.required = custom; };
+ radios.forEach(r => r.addEventListener('change', update)); update();
+})();
+</script>
 </body>
 </html>

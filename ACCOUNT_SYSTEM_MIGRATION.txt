@@ -1,0 +1,15 @@
+NEWSFLASH ACCOUNT SYSTEM RELAUNCH
+=================================
+
+The application applies a one-time migration named account_system_reset_2026_12
+when the tracking database is initialised. It clears existing users, auth tokens,
+visitor reading history, quiz attempts, achievements, XP transactions and
+cosmetic equipment. It preserves article/source/editorial data and historical
+article_clicks. The migration marker prevents repeat resets on later starts.
+
+Usernames are stored lowercase in users.username with a case-insensitive unique
+index. Existing account creation now supports either a generated username or a
+custom username. Email verification remains required before sign-in.
+
+Before deploying, back up your production database. The reset is intentionally
+destructive to account and leaderboard progress.

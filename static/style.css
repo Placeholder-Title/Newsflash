@@ -2571,3 +2571,42 @@ button:active,
         transition: none;
     }
 }
+
+
+/* Account relaunch */
+.account-required-main { min-height: 48vh; display:flex; align-items:center; justify-content:center; }
+.account-required-card, .leaderboard-signup-callout {
+    width:min(760px,100%); margin: 24px auto 34px; padding:30px;
+    background:#fffaf0; border:3px solid var(--ink); box-shadow:var(--shadow); border-radius:8px;
+    text-align:center;
+}
+.account-required-card h1, .leaderboard-signup-callout h2 { font-family:"Lilita One",sans-serif; margin:8px 0 12px; }
+.account-required-actions { display:flex; flex-direction:column; align-items:center; gap:16px; margin-top:24px; }
+.account-required-signin { color:var(--ink); font-weight:700; }
+.leaderboard-signup-callout { background:var(--yellow); }
+.leaderboard-signup-callout p { max-width:560px; margin:10px auto 18px; }
+.leaderboard-signup-callout a, .daily-goals-signin-prompt a {
+    display:inline-block; padding:12px 18px; color:var(--ink); background:var(--orange);
+    border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink); text-decoration:none; font-weight:700;
+}
+.username-choice { border:2px solid var(--ink); padding:14px; margin:8px 0 18px; display:grid; gap:10px; }
+.username-choice legend { font-weight:700; padding:0 6px; }
+.username-option { display:flex; align-items:center; gap:8px; }
+.username-choice input[type=text] { width:100%; }
+.username-choice small { opacity:.8; line-height:1.4; }
+.daily-goals-signin-prompt { padding:20px; margin:16px 0; background:var(--yellow); border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink); text-align:center; }
+.daily-goals-signin-prompt strong { display:block; font-family:"Lilita One",sans-serif; font-size:24px; }
+.daily-goals-signin-prompt p { margin:8px auto 16px; max-width:420px; }
+.daily-goals-launcher { position:relative; }
+.daily-goals-notice { position:absolute; top:-8px; right:-8px; display:grid; place-items:center; width:19px; height:19px; border-radius:50%; background:#e84c3d; color:white; border:2px solid var(--ink); font-weight:700; }
+.daily-goals-notice[hidden] { display:none; }
+.impact-stat-note { display:block; }
+
+.quiz-signin-button {
+    display:inline-flex; align-items:center; justify-content:center; padding:10px 20px;
+    background:#a9ddf5; border:2px solid var(--ink); border-radius:100px;
+    box-shadow:3px 3px 0 var(--ink); color:var(--ink); font-family:"Futura",sans-serif;
+    font-size:13px; font-weight:bold; text-decoration:none; white-space:nowrap;
+    transition:all .12s ease;
+}
+.quiz-signin-button:hover { transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }

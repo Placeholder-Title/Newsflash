@@ -214,45 +214,43 @@ def generate_display_name():
     return f"{make_gerund(verb).capitalize()}{noun.capitalize()}{number}"
 
 
-def ensure_display_name(visitor_id):
-    """Give a visitor one permanent, unique display name."""
+RESERVED_USERNAMES = {"staff", "admin", "administrator", "newsflash", "news", "support", "moderator", "mod", "official", "system", "root"}
+# Deliberately conservative blocklist; usernames are checked case-insensitively.
+BLOCKED_USERNAME_TERMS = {
+    "fuck", "shit", "bitch", "bastard", "asshole", "cunt", "dick", "piss",
+    "porn", "porno", "xxx", "sex", "nude", "nudes", "hentai", "rape",
+    "nazi", "hitler", "kys", "retard", "slut", "whore", "motherfucker",
+    "boob", "tits", "cock", "pussy", "dildo", "cum", "orgasm", "naked",
+    "onlyfans", "blowjob", "handjob", "anal", "arse", "twat", "fag",
+}
 
-    with get_db() as conn:
-        existing = conn.execute(
-            "SELECT display_name FROM visitors WHERE visitor_id = ?",
-            (visitor_id,),
-        ).fetchone()
+def normalise_username(value):
+    return re.sub(r"\\s+", "", (value or "").strip()).lower()
 
-        if existing and existing["display_name"]:
-            return existing["display_name"]
+def validate_username(value, conn, *, exclude_user_id=None):
+    username = normalise_username(value)
+    if not re.fullmatch(r"[a-z0-9_]{3,20}", username):
+        return None, "Usernames must be 3–20 characters and use only letters, numbers, or underscores."
+    if username in RESERVED_USERNAMES or re.fullmatch(r"(staff|admin|administrator|newsflash|support|moderator|mod|official|system|root)(?:[_0-9]+)?", username):
+        return None, "That username is reserved. Please choose another."
+    if any(term in username for term in BLOCKED_USERNAME_TERMS):
+        return None, "That username is not allowed. Please choose another."
+    query = "SELECT id FROM users WHERE username = ? COLLATE NOCASE"
+    params = [username]
+    if exclude_user_id is not None:
+        query += " AND id != ?"
+        params.append(exclude_user_id)
+    if conn.execute(query, params).fetchone():
+        return None, "That username is already taken."
+    return username, None
 
-        for _ in range(100):
-            candidate = generate_display_name()
-
-            # UPDATE OR IGNORE lets the unique index reject collisions safely.
-            result = conn.execute(
-                """
-                UPDATE OR IGNORE visitors
-                SET display_name = ?
-                WHERE visitor_id = ?
-                  AND display_name IS NULL
-                """,
-                (candidate, visitor_id),
-            )
-
-            if result.rowcount == 1:
-                return candidate
-
-            # Another visitor may already have claimed that name.
-            existing = conn.execute(
-                "SELECT display_name FROM visitors WHERE visitor_id = ?",
-                (visitor_id,),
-            ).fetchone()
-
-            if existing and existing["display_name"]:
-                return existing["display_name"]
-
-    raise RuntimeError("Could not generate a unique reader name.")
+def generate_unique_username(conn):
+    for _ in range(200):
+        candidate = normalise_username(generate_display_name())
+        valid, error = validate_username(candidate, conn)
+        if valid:
+            return valid
+    raise RuntimeError("Could not generate a unique username.")
 
 # ========================================
 # DAILY GOALS, STREAKS AND CALENDAR
@@ -1005,6 +1003,13 @@ def initialise_tracking_database():
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS site_page_visits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                visitor_id TEXT NOT NULL,
+                is_registered INTEGER NOT NULL DEFAULT 0,
+                visited_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS visitor_cosmetics (
                 visitor_id TEXT PRIMARY KEY REFERENCES visitors(visitor_id) ON DELETE CASCADE,
                 nameplate_id TEXT NOT NULL DEFAULT 'classic-gold',
@@ -1017,6 +1022,7 @@ def initialise_tracking_database():
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                username TEXT COLLATE NOCASE UNIQUE,
                 password_hash TEXT NOT NULL,
                 primary_visitor_id TEXT NOT NULL UNIQUE,
                 email_verified_at TEXT,
@@ -1142,7 +1148,23 @@ ON xp_transactions(visitor_id);
             CREATE INDEX IF NOT EXISTS idx_edition_articles_article
                 ON edition_articles(article_id);
         """)
-                # Add display names to existing visitor databases.
+        user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+        if "username" not in user_columns:
+            conn.execute("ALTER TABLE users ADD COLUMN username TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE) WHERE username IS NOT NULL")
+
+        # One-time reset for the account-system relaunch: clear all old profiles,
+        # XP, achievements and cosmetic state while preserving articles and sources.
+        conn.execute("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+        if not conn.execute("SELECT 1 FROM app_migrations WHERE name = 'account_system_reset_2026_12'").fetchone():
+            for table in ("quiz_attempts", "quiz_generation_usage", "achievement_unlocks", "xp_transactions", "visitor_articles", "visitor_cosmetics", "article_clicks"):
+                conn.execute(f"DELETE FROM {table}")
+            conn.execute("DELETE FROM account_tokens")
+            conn.execute("DELETE FROM users")
+            conn.execute("UPDATE visitors SET display_name = NULL")
+            conn.execute("INSERT INTO app_migrations(name, applied_at) VALUES (?, ?)", ("account_system_reset_2026_12", datetime.now(timezone.utc).isoformat()))
+
+        # Add display names to existing visitor databases.
         visitor_columns = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(visitors)")
@@ -1266,7 +1288,7 @@ def identify_visitor():
     if user_id:
         with get_db() as conn:
             user = conn.execute(
-                "SELECT id, email, primary_visitor_id, auth_version, email_verified_at FROM users WHERE id = ?",
+                "SELECT id, email, username, primary_visitor_id, auth_version, email_verified_at FROM users WHERE id = ?",
                 (user_id,),
             ).fetchone()
             if (not user or not user["email_verified_at"]
@@ -1280,7 +1302,7 @@ def identify_visitor():
                 merge_guest_progress(conn, visitor_id, user["primary_visitor_id"])
                 visitor_id = user["primary_visitor_id"]
                 g.force_visitor_cookie = cookie_visitor_id != visitor_id
-                g.authenticated_user = {"id": user["id"], "email": user["email"]}
+                g.authenticated_user = {"id": user["id"], "email": user["email"], "username": user["username"]}
 
     g.visitor_id = visitor_id
     with get_db() as conn:
@@ -1288,7 +1310,10 @@ def identify_visitor():
             "INSERT OR IGNORE INTO visitors (visitor_id, created_at) VALUES (?, ?)",
             (visitor_id, datetime.now(timezone.utc).isoformat()),
         )
-    ensure_display_name(visitor_id)
+        if request.method == "GET" and request.endpoint not in {"static"} and not request.path.startswith("/api/"):
+            conn.execute("INSERT INTO site_page_visits(visitor_id, is_registered, visited_at) VALUES (?, ?, ?)",
+                         (visitor_id, int(bool(g.authenticated_user)), datetime.now(timezone.utc).isoformat()))
+    # Anonymous visitors have no profile or public username.
 
 
 @app.after_request
@@ -1327,6 +1352,8 @@ def account():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
+        auto_username = request.form.get("username_mode", "auto") == "auto"
+        requested_username = request.form.get("username", "")
         if len(email) > 254 or "@" not in email:
             flash("Enter a valid email address.", "error")
             return redirect(url_for("account", mode="register"))
@@ -1343,9 +1370,15 @@ def account():
             if existing:
                 flash("An account with that email already exists. Try signing in or resetting your password.", "error")
                 return redirect(url_for("account"))
+            username = generate_unique_username(conn) if auto_username else normalise_username(requested_username)
+            if not auto_username:
+                username, username_error = validate_username(username, conn)
+                if username_error:
+                    flash(username_error, "error")
+                    return redirect(url_for("account", mode="register"))
             cursor = conn.execute(
-                "INSERT INTO users (email, password_hash, primary_visitor_id, created_at) VALUES (?, ?, ?, ?)",
-                (email, generate_password_hash(password, method="scrypt"), g.visitor_id, now),
+                "INSERT INTO users (email, username, password_hash, primary_visitor_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                (email, username, generate_password_hash(password, method="scrypt"), g.visitor_id, now),
             )
             user_id = cursor.lastrowid
             token = create_auth_token(conn, user_id, "verify_email")
@@ -1380,7 +1413,7 @@ def account():
         session["auth_version"] = user["auth_version"]
         g.visitor_id = user["primary_visitor_id"]
         g.force_visitor_cookie = True
-        g.authenticated_user = {"id": user["id"], "email": user["email"]}
+        g.authenticated_user = {"id": user["id"], "email": user["email"], "username": user["username"]}
         return redirect(url_for("profile"))
 
     flash("Please try again.", "error")
@@ -1393,7 +1426,7 @@ def verify_email(token):
     now = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         record = conn.execute(
-            "SELECT t.user_id, t.expires_at, u.primary_visitor_id, u.auth_version, u.email FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.purpose = 'verify_email'",
+            "SELECT t.user_id, t.expires_at, u.primary_visitor_id, u.auth_version, u.email, u.username FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.purpose = 'verify_email'",
             (token_hash,),
         ).fetchone()
         if not record or record["expires_at"] < now:
@@ -1408,7 +1441,7 @@ def verify_email(token):
     session["auth_version"] = record["auth_version"]
     g.visitor_id = record["primary_visitor_id"]
     g.force_visitor_cookie = True
-    g.authenticated_user = {"id": record["user_id"], "email": record["email"]}
+    g.authenticated_user = {"id": record["user_id"], "email": record["email"], "username": record["username"]}
     flash("Email verified! Your NEWSFLASH account is ready.", "success")
     return redirect(url_for("profile"))
 
@@ -1482,7 +1515,6 @@ def logout():
     g.visitor_id = fresh_id
     g.force_visitor_cookie = True
     g.authenticated_user = None
-    ensure_display_name(fresh_id)
     flash("You have been signed out.", "success")
     return redirect(url_for("index"))
 
@@ -1578,14 +1610,12 @@ def index():
     visitor_id = g.visitor_id
 
     with get_db() as conn:
-        articles_read = conn.execute(
-            """
-            SELECT COUNT(*)
-            FROM visitor_articles
-            WHERE visitor_id = ?
-            """,
-            (visitor_id,),
-        ).fetchone()[0]
+        articles_read = 0
+        if g.authenticated_user:
+            articles_read = conn.execute(
+                "SELECT COUNT(*) FROM visitor_articles WHERE visitor_id = ?",
+                (visitor_id,),
+            ).fetchone()[0]
 
     return render_template(
         "index.html",
@@ -1612,9 +1642,8 @@ def impact():
         total_discoveries = conn.execute(
             "SELECT COUNT(*) FROM visitor_articles"
         ).fetchone()[0]
-        unique_visitors = conn.execute(
-            "SELECT COUNT(*) FROM visitors"
-        ).fetchone()[0]
+        registered_visitors = conn.execute("SELECT COUNT(*) FROM site_page_visits WHERE is_registered = 1").fetchone()[0]
+        anonymous_visitors = conn.execute("SELECT COUNT(*) FROM site_page_visits WHERE is_registered = 0").fetchone()[0]
         today_discoveries = conn.execute(
             "SELECT first_clicked_at FROM visitor_articles"
         ).fetchall()
@@ -1641,7 +1670,8 @@ def impact():
     return render_template(
         "impact.html",
         total_discoveries=total_discoveries,
-        unique_visitors=unique_visitors,
+        registered_visitors=registered_visitors,
+        anonymous_visitors=anonymous_visitors,
         today_discoveries=daily_counts[today.isoformat()],
         daily_activity=daily_activity,
         peak_daily_discoveries=peak,
@@ -1722,19 +1752,19 @@ def cosmetic_display_from_ids(row):
 
 @app.route("/customise")
 def customise():
+    if not g.authenticated_user:
+        return render_template("account_required.html", requested_page=request.path)
     with get_db() as conn:
         state = get_cosmetic_state(conn, g.visitor_id)
-        visitor = conn.execute(
-            "SELECT display_name FROM visitors WHERE visitor_id = ?",
-            (g.visitor_id,),
-        ).fetchone()
-    state["display_name"] = visitor["display_name"] if visitor else "Your username"
+    state["display_name"] = g.authenticated_user["username"]
     state["cosmetics"] = cosmetic_display_from_ids(state["equipped"])
     return render_template("customise.html", **state)
 
 
 @app.route("/api/cosmetics/equip", methods=["POST"])
 def equip_cosmetic():
+    if not g.authenticated_user:
+        return {"error": "Sign in to customise your profile."}, 401
     payload = request.get_json(silent=True) or {}
     field = payload.get("field")
     item_id = payload.get("item_id")
@@ -1760,6 +1790,8 @@ def equip_cosmetic():
 
 @app.route("/profile")
 def profile():
+    if not g.authenticated_user:
+        return render_template("account_required.html", requested_page=request.path)
     with get_db() as conn:
         evaluate_achievements(conn, g.visitor_id)
         articles_read = conn.execute(
@@ -1771,14 +1803,7 @@ def profile():
             (g.visitor_id,),
         ).fetchone()[0]
 
-        display_name = conn.execute(
-            """
-            SELECT display_name
-            FROM visitors
-            WHERE visitor_id = ?
-            """,
-            (g.visitor_id,),
-        ).fetchone()["display_name"]
+        display_name = g.authenticated_user["username"]
 
         total_xp = conn.execute(
             """
@@ -1809,9 +1834,11 @@ def profile():
 
 @app.route("/achievements")
 def achievements():
+    if not g.authenticated_user:
+        return render_template("account_required.html", requested_page=request.path)
     with get_db() as conn:
         cards, unlocked_count, total_xp = evaluate_achievements(conn, g.visitor_id)
-    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Time & Timing", "Mastery", "Secret"]
+    categories = ["Reading", "Streaks", "Quizzes", "Exploration", "Daily Goals", "Secret"]
     return render_template(
         "achievements.html",
         achievements=cards,
@@ -1834,7 +1861,7 @@ def leaderboard():
             """
             SELECT
                 v.visitor_id,
-                v.display_name,
+                u.username AS display_name,
                 SUM(x.amount) AS total_xp,
                 CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
                      THEN 1 ELSE 0 END AS is_verified_account,
@@ -1843,15 +1870,13 @@ def leaderboard():
                 COALESCE(vc.avatar_id, 'default') AS avatar_id,
                 COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM visitors v
-            JOIN xp_transactions x
-                ON x.visitor_id = v.visitor_id
-            LEFT JOIN users u
-                ON u.primary_visitor_id = v.visitor_id
+            JOIN users u ON u.primary_visitor_id = v.visitor_id AND u.email_verified_at IS NOT NULL
+            JOIN xp_transactions x ON x.visitor_id = v.visitor_id
             LEFT JOIN visitor_cosmetics vc
                 ON vc.visitor_id = v.visitor_id
             GROUP BY v.visitor_id
             HAVING SUM(x.amount) > 0
-            ORDER BY total_xp DESC, v.display_name ASC
+            ORDER BY total_xp DESC, u.username ASC
             LIMIT 10
             """
         ).fetchall()
@@ -1859,7 +1884,7 @@ def leaderboard():
         current = conn.execute(
             """
             SELECT
-                v.display_name,
+                COALESCE(u.username, 'YOU') AS display_name,
                 COALESCE(SUM(x.amount), 0) AS total_xp,
                 CASE WHEN u.id IS NOT NULL AND u.email_verified_at IS NOT NULL
                      THEN 1 ELSE 0 END AS is_verified_account,
@@ -1868,10 +1893,8 @@ def leaderboard():
                 COALESCE(vc.avatar_id, 'default') AS avatar_id,
                 COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM visitors v
-            LEFT JOIN xp_transactions x
-                ON x.visitor_id = v.visitor_id
-            LEFT JOIN users u
-                ON u.primary_visitor_id = v.visitor_id
+            LEFT JOIN users u ON u.primary_visitor_id = v.visitor_id AND u.email_verified_at IS NOT NULL
+            LEFT JOIN xp_transactions x ON x.visitor_id = v.visitor_id
             LEFT JOIN visitor_cosmetics vc
                 ON vc.visitor_id = v.visitor_id
             WHERE v.visitor_id = ?
@@ -1939,6 +1962,8 @@ def leaderboard():
 
 @app.route("/api/article/<int:article_id>/quiz", methods=["POST"])
 def article_quiz(article_id):
+    if not g.authenticated_user:
+        return {"error": "Sign in to take quizzes."}, 401
     with get_db() as conn:
         article = conn.execute(
             """SELECT id, title, summary, ai_summary, ai_why_important
@@ -2132,44 +2157,20 @@ def outbound(article_id):
         if article is None:
             abort(404)
 
-        # Record every click, including repeat clicks.
-        conn.execute(
-            """
-            INSERT INTO article_clicks
-                (visitor_id, article_id, clicked_at)
-            VALUES (?, ?, ?)
-            """,
-            (visitor_id, article_id, now),
-        )
-
-        # Record the article only once per visitor.
-        cursor = conn.execute(
-            """
-            INSERT OR IGNORE INTO visitor_articles
-                (visitor_id, article_id, first_clicked_at)
-            VALUES (?, ?, ?)
-            """,
-            (visitor_id, article_id, now),
-        )
-
-        # Only award XP if this was their first click.
-        if cursor.rowcount == 1:
+        # Only registered readers contribute to reading progress and XP.
+        if g.authenticated_user:
             conn.execute(
-                """
-                INSERT INTO xp_transactions
-                    (visitor_id, amount, reason, reference_id, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    visitor_id,
-                    XP_PER_ARTICLE,
-                    "article_read",
-                    str(article_id),
-                    now,
-                ),
-            )
-
-            evaluate_achievements(conn, visitor_id)
+                """INSERT INTO article_clicks(visitor_id, article_id, clicked_at)
+                   VALUES (?, ?, ?)""", (visitor_id, article_id, now))
+            cursor = conn.execute(
+                """INSERT OR IGNORE INTO visitor_articles(visitor_id, article_id, first_clicked_at)
+                   VALUES (?, ?, ?)""", (visitor_id, article_id, now))
+            if cursor.rowcount == 1:
+                conn.execute(
+                    """INSERT INTO xp_transactions(visitor_id, amount, reason, reference_id, created_at)
+                       VALUES (?, ?, 'article_read', ?, ?)""",
+                    (visitor_id, XP_PER_ARTICLE, str(article_id), now))
+                evaluate_achievements(conn, visitor_id)
 
         destination = article["url"]
 
@@ -2177,6 +2178,8 @@ def outbound(article_id):
 
 @app.route("/api/me/stats")
 def my_stats():
+    if not g.authenticated_user:
+        return {"articles_read": 0, "xp": 0, **get_level_info(0)}
     with get_db() as conn:
         articles_read = conn.execute(
             """
@@ -2207,7 +2210,9 @@ def my_stats():
 
 @app.route("/api/me/read-articles")
 def my_read_articles():
-    """Return article IDs this visitor has previously opened."""
+    """Return article IDs this signed-in reader has opened."""
+    if not g.authenticated_user:
+        return {"article_ids": []}
     with get_db() as conn:
         rows = conn.execute(
             """
@@ -2223,6 +2228,8 @@ def my_read_articles():
 
 @app.route("/api/me/daily")
 def my_daily_stats():
+    if not g.authenticated_user:
+        return {"requires_sign_in": True, "goals": [], "quiz_goals": []}
     requested_month = request.args.get("month")
     with get_db() as conn:
         payload = build_daily_stats(
@@ -2235,6 +2242,8 @@ def my_daily_stats():
 
 @app.route("/api/me/daily/claim/<goal_key>", methods=["POST"])
 def claim_daily_goal(goal_key):
+    if not g.authenticated_user:
+        return {"error": "Sign in to access daily goals."}, 401
     """Credit a completed reading or quiz daily reward exactly once per IST day."""
     reading_goal = next((item for item in DAILY_GOALS if item["key"] == goal_key), None)
     quiz_goal = next((item for item in QUIZ_DAILY_GOALS if item["key"] == goal_key), None)

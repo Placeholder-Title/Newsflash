@@ -90,7 +90,6 @@
             <circle cx="12" cy="8" r="4"></circle>
             <path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"></path>
         </svg>
-        <span class="nav-notice" id="profile-notice" aria-hidden="true" hidden>!</span>
     </a>
 
     <a href="/leaderboard" class="nav-button" aria-label="Leaderboard" title="Leaderboard">
@@ -136,7 +135,7 @@
             </span>
         </h2>
         <p class="profile-note">
-            Your very own automatically assigned username.
+            Your personal NEWSFLASH username.
         </p>
         <a class="profile-account-link" href="/account">{% if authenticated_user %}ACCOUNT SETTINGS{% else %}SIGN IN / CREATE ACCOUNT{% endif %}</a>
     </section>
@@ -217,59 +216,7 @@
 </section>
 
 
-    <section class="daily-dashboard" aria-labelledby="daily-heading">
-        <div class="daily-dashboard-heading">
-            <div>
-                <p class="eyebrow">YOUR DAILY CHALLENGE</p>
-                <h2 id="daily-heading">Today's reading goals</h2>
-                <p class="daily-subtitle">Read unique stories to earn bonus XP. Your goals reset at midnight IST.</p>
-            </div>
-            <div class="daily-total" aria-live="polite">
-                <strong id="daily-read-count">0</strong>
-                <span>ARTICLES TODAY</span>
-            </div>
-        </div>
 
-        <div class="daily-goals" id="daily-goals" aria-live="polite">
-            <p class="daily-loading">Loading your goals...</p>
-        </div>
-
-        <div class="daily-quiz-heading">
-            <div>
-                <p class="eyebrow">TEST YOURSELF</p>
-                <h3>Today's quiz goals</h3>
-                <p class="daily-subtitle">Complete article quizzes to earn extra XP.</p>
-            </div>
-            <div class="daily-total daily-quiz-total" aria-live="polite">
-                <strong id="daily-quiz-count">0</strong>
-                <span>QUIZZES TODAY</span>
-            </div>
-        </div>
-        <div class="daily-goals daily-quiz-goals" id="daily-quiz-goals" aria-live="polite">
-            <p class="daily-loading">Loading your quiz goals...</p>
-        </div>
-
-        <div class="streak-grid">
-            <div class="streak-card streak-current">
-                <div class="streak-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-2.8 7-6.6 0-2.8-1.5-4.8-4.1-7.4.1 2.1-.7 3.4-1.8 4.1C13.2 7.2 10.4 3.9 7 2c.6 4.4-2 6.6-2 11.1C5 18.1 7.8 22 12 22Z"/><path d="M12 22c-2.1-1.1-2.7-3.1-1.8-5.1.6-1.2 1.5-2 2.5-2.7.2 2 2.2 2.7 2.2 4.7 0 1.4-1.1 2.7-2.9 3.1Z"/></svg>
-                </div>
-                <div>
-                    <span class="streak-label">CURRENT STREAK</span>
-                    <strong id="current-streak">0 days</strong>
-                </div>
-            </div>
-            <div class="streak-card streak-best">
-                <div class="streak-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>
-                </div>
-                <div>
-                    <span class="streak-label">LONGEST STREAK</span>
-                    <strong id="longest-streak">0 days</strong>
-                </div>
-            </div>
-        </div>
-    </section>
 <footer>
         <p>NEWSFLASH! — LESS SCROLLING. MORE KNOWING.</p>
         <p>Stories belong to their respective publishers. Go read them!</p>
@@ -281,251 +228,21 @@ async function updateProfileStats() {
     try {
         const response = await fetch("/api/me/stats");
         if (!response.ok) return;
-
         const data = await response.json();
-
-        document.getElementById("articles-read").textContent =
-            data.articles_read;
-
+        document.getElementById("articles-read").textContent = data.articles_read;
         document.getElementById("xp-total").textContent = data.xp;
-
-        document.getElementById("level-number").textContent =
-            `LEVEL ${data.level}`;
-
-        document.getElementById("level-title").textContent =
-            data.level_title;
-
-        const emblem = document.getElementById("level-emblem-use");
-        emblem.setAttribute("href", `#level-icon-${data.level_icon}`);
-        document.getElementById("level-emblem").setAttribute(
-            "aria-label", `${data.level_title} emblem`
-        );
-
-        document.getElementById("xp-progress-fill").style.width =
-            `${data.progress_percent}%`;
-
-        document.getElementById("xp-progress-text").textContent =
-            data.max_level
-                ? "MAX LEVEL"
-                : `${data.xp_into_level} / ${data.next_level_xp - data.current_level_xp} XP`;
-
-        document.getElementById("xp-next-level").innerHTML =
-            data.max_level
-                ? "You've reached the highest level!"
-                : `<strong>${data.xp_needed} XP</strong> until Level ${data.level + 1}`;
-    } catch (error) {
-        console.error("Could not update profile stats:", error);
-    }
+        document.getElementById("level-number").textContent = `LEVEL ${data.level}`;
+        document.getElementById("level-title").textContent = data.level_title;
+        document.getElementById("level-emblem-use").setAttribute("href", `#level-icon-${data.level_icon}`);
+        document.getElementById("level-emblem").setAttribute("aria-label", `${data.level_title} emblem`);
+        document.getElementById("xp-progress-fill").style.width = `${data.progress_percent}%`;
+        document.getElementById("xp-progress-text").textContent = data.max_level ? "MAX LEVEL" : `${data.xp_into_level} / ${data.next_level_xp - data.current_level_xp} XP`;
+        document.getElementById("xp-next-level").innerHTML = data.max_level ? "You've reached the highest level!" : `<strong>${data.xp_needed} XP</strong> until Level ${data.level + 1}`;
+    } catch (error) { console.error("Could not update profile stats:", error); }
 }
-
-
-
-async function updateDailyDashboard(monthOverride = null) {
-    const goalsContainer = document.getElementById("daily-goals");
-
-    try {
-        const query = monthOverride ? `?month=${encodeURIComponent(monthOverride)}` : "";
-        const response = await fetch(`/api/me/daily${query}`);
-        if (!response.ok) throw new Error(`Daily API returned ${response.status}`);
-        const data = await response.json();
-        const notice = document.getElementById("profile-notice");
-        if (notice) notice.hidden = ![...(data.goals || []), ...(data.quiz_goals || [])].some(goal => goal.claimable === true);
-
-        document.getElementById("daily-read-count").textContent = data.articles_read_today;
-        document.getElementById("current-streak").textContent =
-            `${data.current_streak} ${data.current_streak === 1 ? "day" : "days"}`;
-        document.getElementById("longest-streak").textContent =
-            `${data.longest_streak} ${data.longest_streak === 1 ? "day" : "days"}`;
-
-        goalsContainer.replaceChildren();
-        const active = data.active_goal;
-        data.goals.forEach((goal) => {
-            const isActive = active && active.key === goal.key;
-            const progress = goal.completed ? goal.target : (isActive ? active.progress : 0);
-            const percent = Math.min(100, Math.round((progress / goal.target) * 100));
-
-            const card = document.createElement("article");
-            card.className = `daily-goal-card${goal.completed ? " is-complete" : ""}${isActive ? " is-active" : ""}`;
-
-            const top = document.createElement("div");
-            top.className = "daily-goal-top";
-
-            const title = document.createElement("h3");
-            title.textContent = goal.label;
-
-            const reward = document.createElement("span");
-            reward.className = "daily-goal-reward";
-            reward.textContent = goal.claimed ? `✓ CLAIMED +${goal.reward} XP` : `+${goal.reward} XP`;
-            top.append(title, reward);
-
-            const detail = document.createElement("div");
-            detail.className = "daily-goal-detail";
-            const description = document.createElement("span");
-            description.textContent = goal.completed
-                ? "Goal completed!"
-                : isActive
-                    ? `${active.remaining} more ${active.remaining === 1 ? "article" : "articles"} to go`
-                    : "Complete the previous goal to unlock";
-            const count = document.createElement("span");
-            count.textContent = `${progress} / ${goal.target}`;
-            detail.append(description, count);
-
-            const track = document.createElement("div");
-            track.className = "daily-goal-track";
-            track.setAttribute("role", "progressbar");
-            track.setAttribute("aria-valuemin", "0");
-            track.setAttribute("aria-valuemax", String(goal.target));
-            track.setAttribute("aria-valuenow", String(progress));
-            track.setAttribute("aria-label", `${goal.label}: ${progress} of ${goal.target}`);
-            const fill = document.createElement("div");
-            fill.className = "daily-goal-fill";
-            fill.style.width = `${percent}%`;
-            track.append(fill);
-
-            card.append(top, detail, track);
-
-            if (goal.claimable) {
-                const claimButton = document.createElement("button");
-                claimButton.type = "button";
-                claimButton.className = "claim-reward-button";
-                claimButton.textContent = `CLAIM +${goal.reward} XP`;
-                claimButton.addEventListener("click", () => claimDailyReward(goal.key, claimButton));
-                card.append(claimButton);
-            } else if (goal.claimed) {
-                const claimed = document.createElement("p");
-                claimed.className = "daily-claimed-label";
-                claimed.textContent = `✓ ${goal.reward} XP added to your total`;
-                card.append(claimed);
-            } else if (goal.completed) {
-                const waiting = document.createElement("p");
-                waiting.className = "daily-claimed-label daily-awaiting-claim";
-                waiting.textContent = "Reward ready to claim";
-                card.append(waiting);
-            }
-
-            goalsContainer.append(card);
-        });
-
-        // Quiz goals use the same reward/claim flow as reading goals.
-        const quizGoalsContainer = document.getElementById("daily-quiz-goals");
-        const quizCount = Number(data.quizzes_completed_today || 0);
-        document.getElementById("daily-quiz-count").textContent = quizCount;
-        quizGoalsContainer.replaceChildren();
-
-        (data.quiz_goals || []).forEach((goal) => {
-            const progress = Math.min(quizCount, goal.target);
-            const percent = Math.min(100, Math.round((progress / goal.target) * 100));
-            const card = document.createElement("article");
-            card.className = `daily-goal-card daily-quiz-goal-card${goal.completed ? " is-complete" : ""}`;
-
-            const top = document.createElement("div");
-            top.className = "daily-goal-top";
-            const title = document.createElement("h3");
-            title.textContent = goal.label;
-            const reward = document.createElement("span");
-            reward.className = "daily-goal-reward";
-            reward.textContent = goal.claimed ? `✓ CLAIMED +${goal.reward} XP` : `+${goal.reward} XP`;
-            top.append(title, reward);
-
-            const detail = document.createElement("div");
-            detail.className = "daily-goal-detail";
-            const description = document.createElement("span");
-            description.textContent = goal.completed ? "Goal completed!" : `${goal.target - progress} more ${goal.target - progress === 1 ? "quiz" : "quizzes"} to go`;
-            const count = document.createElement("span");
-            count.textContent = `${progress} / ${goal.target}`;
-            detail.append(description, count);
-
-            const track = document.createElement("div");
-            track.className = "daily-goal-track";
-            track.setAttribute("role", "progressbar");
-            track.setAttribute("aria-valuemin", "0");
-            track.setAttribute("aria-valuemax", String(goal.target));
-            track.setAttribute("aria-valuenow", String(progress));
-            track.setAttribute("aria-label", `${goal.label}: ${progress} of ${goal.target}`);
-            const fill = document.createElement("div");
-            fill.className = "daily-goal-fill";
-            fill.style.width = `${percent}%`;
-            track.append(fill);
-            card.append(top, detail, track);
-
-            if (goal.claimable) {
-                const claimButton = document.createElement("button");
-                claimButton.type = "button";
-                claimButton.className = "claim-reward-button";
-                claimButton.textContent = `CLAIM +${goal.reward} XP`;
-                claimButton.addEventListener("click", () => claimDailyReward(goal.key, claimButton));
-                card.append(claimButton);
-            } else if (goal.claimed) {
-                const claimed = document.createElement("p");
-                claimed.className = "daily-claimed-label";
-                claimed.textContent = `✓ ${goal.reward} XP added to your total`;
-                card.append(claimed);
-            } else {
-                const pending = document.createElement("p");
-                pending.className = "daily-claimed-label daily-awaiting-claim";
-                pending.textContent = "Keep going!";
-                card.append(pending);
-            }
-            quizGoalsContainer.append(card);
-        });
-
-    } catch (error) {
-        console.error("Could not update daily dashboard:", error);
-        goalsContainer.textContent = "Your daily goals could not be loaded. Please refresh the page.";
-    }
-}
-
-async function claimDailyReward(goalKey, button) {
-    button.disabled = true;
-    button.textContent = "CLAIMING...";
-    try {
-        const response = await fetch(`/api/me/daily/claim/${encodeURIComponent(goalKey)}`, {
-            method: "POST"
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result.error || "Could not claim this reward.");
-        }
-        await Promise.all([updateProfileStats(), updateDailyDashboard()]);
-        window.dispatchEvent(new Event("newsflash:daily-goals-updated"));
-    } catch (error) {
-        console.error("Could not claim daily reward:", error);
-        button.disabled = false;
-        button.textContent = "TRY AGAIN";
-        alert(error.message || "Could not claim this reward. Please try again.");
-    }
-}
-
-});
-
-// TEMPORARY LEVEL TESTER — remove when finished.
-let testLevel = {{ level }};
-
-const testLevels = [
-    { level: 1, title: "Page Turner", icon: "page-turner", xp: 0, next: 100 },
-    { level: 2, title: "Curious Cat", icon: "curious-cat", xp: 100, next: 300 },
-    { level: 3, title: "Story Scout", icon: "story-scout", xp: 300, next: 600 },
-    { level: 4, title: "Fact Finder", icon: "fact-finder", xp: 600, next: 1000 },
-    { level: 5, title: "Headline Hunter", icon: "headline-hunter", xp: 1000, next: 1600 },
-    { level: 6, title: "World Watcher", icon: "world-watcher", xp: 1600, next: 2400 },
-    { level: 7, title: "Press Maverick", icon: "press-maverick", xp: 2400, next: 3500 },
-    { level: 8, title: "Newsflash Legend", icon: "newsflash-legend", xp: 3500, next: null }
-];
-
-window.addEventListener("newsflash:daily-goals-updated", () => {
-    updateProfileStats();
-    updateDailyDashboard();
-});
-window.addEventListener("focus", () => {
-    updateProfileStats();
-    updateDailyDashboard();
-});
-window.addEventListener("pageshow", () => {
-    updateProfileStats();
-    updateDailyDashboard();
-});
-
-updateDailyDashboard();
+window.addEventListener("focus", updateProfileStats);
+window.addEventListener("pageshow", updateProfileStats);
+updateProfileStats();
 </script>
 
 <script>

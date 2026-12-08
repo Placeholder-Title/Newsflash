@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in · NEWSFLASH</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<div class="background-dots"></div>
+<header class="site-header"><a href="/" class="masthead">NEWSFLASH</a><p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p></header>
+<nav class="main-nav" aria-label="Main navigation">
+<a href="/" class="nav-button" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7"/></svg></a>
+<a href="/profile" class="nav-button active" title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.5-6.5 8-6.5s7.3 2.3 8 6.5"/></svg></a>
+<a href="/leaderboard" class="nav-button" title="Leaderboard" aria-label="Leaderboard"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8"/></svg></a>
+<a href="/achievements" class="nav-button" title="Achievements" aria-label="Achievements"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="6"/></svg></a>
+<a href="/customise" class="nav-button" title="Customise" aria-label="Customise"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></a>
+<a href="/about" class="nav-button" title="About us" aria-label="About us"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a>
+</nav>
+<main class="account-required-main">
+<section class="account-required-card">
+<p class="eyebrow">YOUR NEWSFLASH IDENTITY</p>
+<h1>Make it yours.</h1>
+<p class="subtitle">Sign in or create a free NEWSFLASH account to access your profile, achievements and customisation.</p>
+<div class="account-required-actions"><a class="account-submit" href="{{ url_for('account', mode='register') }}">CREATE A FREE ACCOUNT</a><a class="account-required-signin" href="{{ url_for('account') }}">Already have an account? Sign in</a></div>
+</section>
+</main>
+{% include "partials/floating_daily_goals.html" %}
+</body></html>

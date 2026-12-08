@@ -140,3 +140,11 @@ ACHIEVEMENTS = [
 assert len(ACHIEVEMENTS) == 100, f"Expected 100 achievements, got {len(ACHIEVEMENTS)}"
 assert len({item["id"] for item in ACHIEVEMENTS}) == 100, "Achievement IDs must be unique"
 assert all(isinstance(item.get("xp"), int) and item["xp"] >= 0 for item in ACHIEVEMENTS)
+
+
+# These former specialist chapters are now deliberately secret achievements.
+for _achievement in ACHIEVEMENTS:
+    if _achievement["category"] in {"Time & Timing", "Mastery"}:
+        _achievement["category"] = "Secret"
+        _achievement["secret"] = True
+        _achievement["hint"] = "A hidden milestone. Keep reading and exploring to uncover it."

@@ -1,3 +1,4 @@
+{% if authenticated_user %}
 <div class="home-streak" id="home-streak" aria-live="polite" title="Read 3 unique articles in a day to keep your streak going">
     <span class="home-streak-flame" aria-hidden="true">
         <svg viewBox="0 0 40 44" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -13,6 +14,7 @@
     </span>
     <span class="home-streak-spark" aria-hidden="true">✦</span>
 </div>
+{% endif %}
 <script>
 (async function updateSharedStreakBadge() {
     try {
@@ -24,8 +26,6 @@
         const streakLabel = document.getElementById("home-streak-label");
         if (streakCount) streakCount.textContent = count;
         if (streakLabel) streakLabel.textContent = count === 0 ? "READ 3 ARTICLES TO START" : "DAY STREAK";
-        const notice = document.getElementById("profile-notice");
-        if (notice) notice.hidden = !(daily.goals || []).some(goal => goal.claimable === true);
     } catch (error) {
         console.error("Could not update shared streak badge:", error);
     }
