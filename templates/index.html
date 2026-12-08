@@ -253,8 +253,6 @@ window.addEventListener("pageshow", updateHomeStats);
                 {% endif %}
 
                 <div class="article-footer">
-                    <span class="source-label">GO STRAIGHT TO THE SOURCE</span>
-
                     <div class="article-actions">
                         {% if is_signed_in %}
                         <button class="bookmark-button{{ ' is-saved' if article.id in saved_article_ids else '' }}" type="button" data-save-article="{{ article.id }}" aria-pressed="{{ 'true' if article.id in saved_article_ids else 'false' }}" aria-label="{{ 'Remove from saved stories' if article.id in saved_article_ids else 'Save for later' }}" title="{{ 'Remove from saved stories' if article.id in saved_article_ids else 'Save for later' }}">
