@@ -244,6 +244,17 @@ def validate_username(value, conn, *, exclude_user_id=None):
         return None, "That username is already taken."
     return username, None
 
+@app.get("/api/username/suggestion")
+def suggest_username():
+    conn = get_db()
+    try:
+        return jsonify({"username": generate_unique_username(conn)})
+    except RuntimeError:
+        return jsonify({"error": "Could not generate a username. Please try again."}), 503
+    finally:
+        conn.close()
+
+
 def generate_unique_username(conn):
     for _ in range(200):
         candidate = normalise_username(generate_display_name())
