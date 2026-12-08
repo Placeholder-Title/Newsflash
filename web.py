@@ -969,6 +969,13 @@ def merge_guest_progress(conn, guest_id, account_visitor_id):
         SET count = MIN(10, quiz_generation_usage.count + excluded.count)
     """, (account_visitor_id, guest_id))
 
+    # A guest who signs in is no longer an anonymous visitor in impact
+    # statistics. Preserve their historical page hits, but reclassify them.
+    conn.execute(
+        "UPDATE site_page_visits SET is_registered = 1 WHERE visitor_id = ?",
+        (guest_id,),
+    )
+
     conn.execute("DELETE FROM achievement_unlocks WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM quiz_attempts WHERE visitor_id = ?", (guest_id,))
     conn.execute("DELETE FROM quiz_generation_usage WHERE visitor_id = ?", (guest_id,))
@@ -1771,7 +1778,7 @@ def impact():
             "SELECT COUNT(*) FROM visitor_articles"
         ).fetchone()[0]
         registered_visitors = conn.execute("SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits WHERE is_registered = 1").fetchone()[0]
-        anonymous_visitors = conn.execute("SELECT COUNT(*) FROM site_page_visits WHERE is_registered = 0").fetchone()[0]
+        anonymous_visitors = conn.execute("SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits WHERE is_registered = 0").fetchone()[0]
         today_discoveries = conn.execute(
             "SELECT first_clicked_at FROM visitor_articles"
         ).fetchall()
