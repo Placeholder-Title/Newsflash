@@ -1845,8 +1845,47 @@ def profile():
         display_name=display_name,
         total_xp=total_xp,
         cosmetics=cosmetics,
+        debug_mode=(g.authenticated_user["username"].casefold() == "shloke"),
+        debug_csrf_token=auth_csrf_token() if g.authenticated_user["username"].casefold() == "shloke" else "",
         **level_info,
     )
+
+
+@app.route("/api/debug/xp", methods=["POST"])
+def debug_xp():
+    user = getattr(g, "authenticated_user", None)
+    if not user or (user.get("username") or "").casefold() != "shloke":
+        abort(404)
+
+    expected_token = session.get("auth_csrf", "")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not expected_token or not secrets.compare_digest(expected_token, supplied_token):
+        return jsonify({"error": "Security check failed. Refresh the page and try again."}), 403
+
+    payload = request.get_json(silent=True) or {}
+    action = payload.get("action")
+    with get_db() as conn:
+        if action == "grant":
+            try:
+                amount = int(payload.get("amount", 0))
+            except (TypeError, ValueError):
+                return jsonify({"error": "Enter a valid XP amount."}), 400
+            if not 1 <= amount <= 100000:
+                return jsonify({"error": "XP must be between 1 and 100,000."}), 400
+            now = datetime.now(timezone.utc).isoformat()
+            conn.execute(
+                "INSERT INTO xp_transactions (visitor_id, amount, reason, reference_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                (g.visitor_id, amount, "debug_grant", "debug-" + secrets.token_hex(12), now),
+            )
+        elif action == "reset":
+            conn.execute("DELETE FROM xp_transactions WHERE visitor_id = ?", (g.visitor_id,))
+        else:
+            return jsonify({"error": "Unknown debug action."}), 400
+        total_xp = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM xp_transactions WHERE visitor_id = ?",
+            (g.visitor_id,),
+        ).fetchone()[0]
+    return jsonify({"ok": True, "total_xp": total_xp})
 
 
 @app.route("/achievements")
