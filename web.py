@@ -811,10 +811,65 @@ def evaluate_achievements(conn, visitor_id):
     return cards, len(unlocked), total_xp
 
 
+def get_current_edition_goal_period(conn):
+    """Return the latest edition's stable reset key and publication timestamp."""
+    edition = conn.execute(
+        """SELECT id, edition_date, created_at
+           FROM editions
+           ORDER BY edition_date DESC
+           LIMIT 1"""
+    ).fetchone()
+    if edition is None:
+        # Keep the goals usable before the first edition has been published.
+        today = datetime.now(IST).date().isoformat()
+        return {"key": f"unpublished:{today}", "created_at": None, "edition_date": today}
+    return {
+        "key": f"edition:{edition['id']}",
+        "created_at": edition["created_at"],
+        "edition_date": edition["edition_date"],
+    }
+
+
+def get_edition_read_count(conn, visitor_id, edition_period):
+    """Count distinct stories first opened from the currently published edition."""
+    if not edition_period["created_at"]:
+        return 0
+    return conn.execute(
+        """SELECT COUNT(DISTINCT ea.article_id)
+           FROM edition_articles ea
+           JOIN visitor_articles va
+             ON va.article_id = ea.article_id AND va.visitor_id = ?
+           WHERE ea.edition_id = (
+               SELECT id FROM editions ORDER BY edition_date DESC LIMIT 1
+           )
+             AND va.first_clicked_at >= ?""",
+        (visitor_id, edition_period["created_at"]),
+    ).fetchone()[0]
+
+
+def get_edition_quiz_count(conn, visitor_id, edition_period):
+    """Count quizzes completed for stories in the current edition after publication."""
+    if not edition_period["created_at"]:
+        return 0
+    return conn.execute(
+        """SELECT COUNT(DISTINCT qa.article_id)
+           FROM quiz_attempts qa
+           JOIN edition_articles ea ON ea.article_id = qa.article_id
+           WHERE qa.visitor_id = ?
+             AND ea.edition_id = (
+                 SELECT id FROM editions ORDER BY edition_date DESC LIMIT 1
+             )
+             AND qa.completed_at >= ?""",
+        (visitor_id, edition_period["created_at"]),
+    ).fetchone()[0]
+
+
 def build_daily_stats(conn, visitor_id, requested_month=None):
-    """Build daily progress, streaks and one month's calendar data in IST."""
+    """Build edition-based goals plus calendar-based reading history and streaks."""
     now = datetime.now(IST)
     today = now.date()
+    period = get_current_edition_goal_period(conn)
+    period_key = period["key"]
 
     month_start = today.replace(day=1)
     if requested_month:
@@ -834,8 +889,10 @@ def build_daily_stats(conn, visitor_id, requested_month=None):
     )
     month_end = next_month - timedelta(days=1)
 
+    # Keep the calendar and streaks tied to IST dates; only the goal meter
+    # follows the currently published edition.
     day_counts = get_daily_read_counts(conn, visitor_id)
-    today_count = day_counts.get(today.isoformat(), 0)
+    today_count = get_edition_read_count(conn, visitor_id, period)
 
     calendar_days = []
     calendar_day = month_start
@@ -850,25 +907,26 @@ def build_daily_stats(conn, visitor_id, requested_month=None):
         })
         calendar_day += timedelta(days=1)
 
-    quiz_rows = conn.execute("SELECT completed_at FROM quiz_attempts WHERE visitor_id = ?", (visitor_id,)).fetchall()
-    quizzes_today = sum(1 for row in quiz_rows if parse_read_timestamp(row["completed_at"]).astimezone(IST).date() == today)
+    quizzes_today = get_edition_quiz_count(conn, visitor_id, period)
     quiz_claim_rows = conn.execute(
         "SELECT reference_id FROM xp_transactions WHERE visitor_id = ? AND reason = 'daily_goal' AND reference_id LIKE ?",
-        (visitor_id, f"{today.isoformat()}:quiz_%"),
+        (visitor_id, f"{period_key}:quiz_%"),
     ).fetchall()
     quiz_claimed = {row["reference_id"] for row in quiz_claim_rows}
     quiz_goals = []
     for goal in QUIZ_DAILY_GOALS:
         completed = quizzes_today >= goal["target"]
-        claimed = f"{today.isoformat()}:{goal['key']}" in quiz_claimed
+        claimed = f"{period_key}:{goal['key']}" in quiz_claimed
         quiz_goals.append({**goal, "completed": completed, "claimed": claimed, "claimable": completed and not claimed})
 
     return {
         "timezone": "Asia/Kolkata",
         "today": today.isoformat(),
+        "edition_key": period_key,
+        "edition_date": period["edition_date"],
         "quizzes_completed_today": quizzes_today,
         "quiz_goals": quiz_goals,
-        **get_daily_goal_state(conn, visitor_id, today_count, today.isoformat()),
+        **get_daily_goal_state(conn, visitor_id, today_count, period_key),
         **calculate_reading_streaks(day_counts, today),
         "calendar": {
             "month": month_start.strftime("%Y-%m"),
@@ -2522,7 +2580,7 @@ def my_daily_stats():
 def claim_daily_goal(goal_key):
     if not g.authenticated_user:
         return {"error": "Sign in to access daily goals."}, 401
-    """Credit a completed reading or quiz daily reward exactly once per IST day."""
+    """Credit a completed reading or quiz reward exactly once per published edition."""
     reading_goal = next((item for item in DAILY_GOALS if item["key"] == goal_key), None)
     quiz_goal = next((item for item in QUIZ_DAILY_GOALS if item["key"] == goal_key), None)
     goal = reading_goal or quiz_goal
@@ -2530,17 +2588,15 @@ def claim_daily_goal(goal_key):
         return {"error": "Unknown daily goal."}, 404
 
     now = datetime.now(IST)
-    day_key = now.date().isoformat()
-    reference_id = f"{day_key}:{goal_key}"
     with get_db() as conn:
+        period = get_current_edition_goal_period(conn)
+        reference_id = f"{period['key']}:{goal_key}"
         if reading_goal:
             index = next(i for i, item in enumerate(DAILY_GOALS) if item["key"] == goal_key)
             threshold = DAILY_GOAL_THRESHOLDS[index]
-            day_counts = get_daily_read_counts(conn, g.visitor_id)
-            progress = day_counts.get(day_key, 0)
+            progress = get_edition_read_count(conn, g.visitor_id, period)
         else:
-            # Use the exact same daily aggregation as both the profile and popup.
-            # This prevents the claim endpoint from disagreeing with displayed progress.
+            # Use the same edition-scoped aggregation as the profile and popup.
             daily_state = build_daily_stats(conn, g.visitor_id)
             progress = int(daily_state.get("quizzes_completed_today", 0))
             threshold = goal["target"]
