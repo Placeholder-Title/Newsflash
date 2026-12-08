@@ -69,9 +69,13 @@
           <input type="hidden" name="action" value="register">
           <fieldset class="username-choice">
             <legend>Your NEWSFLASH username</legend>
-            <label class="username-option"><input type="radio" name="username_mode" value="auto" checked> Generate one for me</label>
-            <label class="username-option"><input type="radio" name="username_mode" value="custom"> I'll choose my own</label>
-            <input id="register-username" name="username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" placeholder="YourUsername" disabled autocomplete="username">
+            <div class="username-input-wrap">
+              <input id="register-username" name="username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" placeholder="Choose a username" autocomplete="username" required>
+              <button class="username-reroll" id="username-reroll" type="button" aria-label="Generate a random username" title="Generate a random username">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>
+                <span>Reroll</span>
+              </button>
+            </div>
             <small>3–20 characters. Letters, numbers and underscores only. Usernames are unique and checked against reserved and inappropriate terms.</small>
           </fieldset>
           <label for="register-email">Email address</label>
@@ -139,11 +143,26 @@
 <script>(()=>{const b=document.getElementById("account-reminder");if(b&&localStorage.getItem("NEWSFLASH_ACCOUNT_REMINDER_DISMISSED")==="1")b.remove()})();</script>
 <script>
 (() => {
- const radios = [...document.querySelectorAll('input[name="username_mode"]')];
  const field = document.getElementById('register-username');
- if (!field) return;
- const update = () => { const custom = document.querySelector('input[name="username_mode"]:checked')?.value === 'custom'; field.disabled = !custom; field.required = custom; };
- radios.forEach(r => r.addEventListener('change', update)); update();
+ const button = document.getElementById('username-reroll');
+ if (!field || !button) return;
+ button.addEventListener('click', async () => {
+   button.disabled = true;
+   button.classList.add('is-loading');
+   try {
+     const response = await fetch('{{ url_for("suggest_username") }}', {headers: {'Accept': 'application/json'}});
+     const data = await response.json();
+     if (!response.ok || !data.username) throw new Error(data.error || 'Could not generate a username.');
+     field.value = data.username;
+     field.focus();
+     field.setSelectionRange(field.value.length, field.value.length);
+   } catch (error) {
+     alert(error.message || 'Could not generate a username. Please try again.');
+   } finally {
+     button.disabled = false;
+     button.classList.remove('is-loading');
+   }
+ });
 })();
 </script>
 </body>
