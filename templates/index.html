@@ -203,7 +203,7 @@ window.addEventListener("pageshow", updateHomeStats);
         <div class="category-filters" role="group" aria-label="Filter stories by category">
             <button type="button" class="category-filter is-active" data-category-filter="all" aria-pressed="true">ALL <span>{{ articles|length }}</span></button>
             {% for category in articles|map(attribute='category')|unique|sort %}
-            <button type="button" class="category-filter" data-category-filter="{{ category|lower }}" aria-pressed="false">{{ category|upper }}</button>
+            <button type="button" class="category-filter" data-category-filter="{{ category|lower }}" aria-pressed="false">{{ category|upper }} <span>{{ articles|selectattr('category', 'equalto', category)|list|length }}</span></button>
             {% endfor %}
         </div>
         <p class="filter-result-count" id="filter-result-count" aria-live="polite">Showing {{ articles|length }} stories</p>
@@ -417,6 +417,10 @@ document.querySelectorAll(".read-button").forEach((button) => {
 });
 {% endif %}
 
+document.documentElement.classList.add("feed-motion-ready");
+setupCategoryFilters();
+setupSaveButtons();
+setupCardReveals();
 window.addEventListener("focus", updateReadMarkers);
 window.addEventListener("pageshow", updateReadMarkers);
 updateReadMarkers();
