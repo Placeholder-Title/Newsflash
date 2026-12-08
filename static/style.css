@@ -2677,8 +2677,8 @@ button:active,
 @keyframes bookmark-pop{0%{transform:scale(.92)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
 .article-card[hidden]{display:none!important}
 .article-card{--card-order:0}
-.article-card:not(.is-visible){opacity:0;transform:translateY(15px)}
-.article-card.is-visible{opacity:1;transform:translateY(0);transition:opacity .42s ease,transform .42s cubic-bezier(.2,.7,.2,1)}
+.feed-motion-ready .article-card:not(.is-visible){opacity:0;transform:translateY(15px)}
+.feed-motion-ready .article-card.is-visible{opacity:1;transform:translateY(0);transition:opacity .42s ease,transform .42s cubic-bezier(.2,.7,.2,1)}
 .article-card.is-visible:hover{transform:translateY(-3px)}
 .article-card.saved-removing{opacity:0;transform:translateX(16px) scale(.98);transition:opacity .18s,transform .18s}
 .saved-count{display:inline-block;margin-top:8px;padding:6px 11px;border:2px solid var(--ink);border-radius:999px;background:#f5dfbd;font-weight:700;font-size:.82rem}
@@ -2693,5 +2693,5 @@ button:active,
 }
 @media(prefers-reduced-motion:reduce){
  .edition-progress-track span,.saved-stories-link,.category-filter,.bookmark-button,.article-card,.article-card.is-visible{transition:none!important;animation:none!important}
- .article-card:not(.is-visible){opacity:1;transform:none}
+ .feed-motion-ready .article-card:not(.is-visible){opacity:1;transform:none}
 }
