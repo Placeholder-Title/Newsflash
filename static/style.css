@@ -2597,7 +2597,7 @@ button:active,
 .daily-goals-signin-prompt { padding:20px; margin:16px 0; background:var(--yellow); border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink); text-align:center; }
 .daily-goals-signin-prompt strong { display:block; font-family:"Lilita One",sans-serif; font-size:24px; }
 .daily-goals-signin-prompt p { margin:8px auto 16px; max-width:420px; }
-.daily-goals-launcher { position:relative; }
+.daily-goals-launcher { position:fixed; }
 .daily-goals-notice { position:absolute; top:-8px; right:-8px; display:grid; place-items:center; width:19px; height:19px; border-radius:50%; background:#e84c3d; color:white; border:2px solid var(--ink); font-weight:700; }
 .daily-goals-notice[hidden] { display:none; }
 .impact-stat-note { display:block; }
