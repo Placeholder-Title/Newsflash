@@ -370,7 +370,12 @@ function setupCategoryFilters() {
         cards.forEach(card => {
             const matches = category === "all" || card.dataset.category === category;
             card.hidden = !matches;
-            if (matches) visible++;
+            if (matches) {
+                visible++;
+                card.classList.remove("filter-reveal");
+                void card.offsetWidth;
+                card.classList.add("filter-reveal");
+            }
         });
         if (count) count.textContent = `Showing ${visible} ${visible === 1 ? "story" : "stories"}`;
         closeMenu();
