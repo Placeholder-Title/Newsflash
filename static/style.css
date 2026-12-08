@@ -2695,3 +2695,20 @@ button:active,
  .edition-progress-track span,.saved-stories-link,.category-filter,.bookmark-button,.article-card,.article-card.is-visible{transition:none!important;animation:none!important}
  .feed-motion-ready .article-card:not(.is-visible){opacity:1;transform:none}
 }
+
+
+/* Compact feed controls: let the first story lead the page */
+.feed-tools{margin:2px 0 4px;padding:10px 0 12px;background:transparent;border:0;border-top:2px dashed rgba(23,23,23,.35);border-bottom:2px dashed rgba(23,23,23,.35);box-shadow:none;border-radius:0}
+.edition-progress{display:flex;align-items:center;gap:12px;margin:0 0 9px}
+.edition-progress-copy{flex:0 0 auto;margin:0}
+.edition-progress-copy .eyebrow{display:none}
+.edition-progress-copy strong{font-size:.78rem;font-weight:600;white-space:nowrap}
+.edition-progress-track{flex:1;height:7px;border-width:1px}
+.feed-filter-heading{margin:0 0 7px}
+.feed-filter-heading>.eyebrow{display:none}
+.saved-stories-link{padding:4px 8px;font-size:.7rem;box-shadow:none}
+.category-filters{gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 7px;scrollbar-width:thin}
+.category-filter{flex:0 0 auto;padding:5px 9px;font-size:.7rem;box-shadow:none}
+.category-filter span{min-width:16px;height:16px}
+.filter-result-count{display:none}
+@media(max-width:600px){.feed-tools{padding:9px 0}.edition-progress-copy strong{font-size:.72rem}.feed-filter-heading{align-items:center;flex-direction:row}.category-filters{flex-wrap:nowrap}}
