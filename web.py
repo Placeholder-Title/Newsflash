@@ -1845,6 +1845,7 @@ def profile():
         display_name=display_name,
         total_xp=total_xp,
         cosmetics=cosmetics,
+        is_admin=(g.authenticated_user["username"].casefold() == "shloke"),
         debug_mode=(g.authenticated_user["username"].casefold() == "shloke"),
         debug_csrf_token=auth_csrf_token() if g.authenticated_user["username"].casefold() == "shloke" else "",
         **level_info,
@@ -1993,6 +1994,7 @@ def leaderboard():
         leader["is_current"] = (
             leader["visitor_id"] == g.visitor_id
         )
+        leader["is_admin"] = (leader["display_name"] or "").casefold() == "shloke"
         leaders.append(leader)
 
     current_in_top = any(
@@ -2003,7 +2005,7 @@ def leaderboard():
         "leaderboard.html",
         leaders=leaders,
         current_name=current["display_name"],
-        current_is_verified=bool(current["is_verified_account"]),
+        current_is_admin=(current["display_name"] or "").casefold() == "shloke",
         current_xp=current_xp,
         current_rank=current_rank,
         current_in_top=current_in_top,
