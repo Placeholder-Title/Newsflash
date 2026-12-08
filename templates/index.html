@@ -4,8 +4,41 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Newsflash - Todays picks</title>
-    <link rel="icon" type="image/png" href="static/favicon.png">
+    <title>NEWSFLASH — Your Daily Dose of What Matters</title>
+    <meta name="description" content="The world is weird. Stay informed. NEWSFLASH curates interesting stories from trusted news sources, with concise context on why they matter. Less scrolling. More knowing.">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://newsflash.ink/">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="NEWSFLASH">
+    <meta property="og:title" content="NEWSFLASH — Your Daily Dose of What Matters">
+    <meta property="og:description" content="Interesting stories, useful context, and a better way to keep up with the world. Less scrolling. More knowing.">
+    <meta property="og:url" content="https://newsflash.ink/">
+    <meta property="og:image" content="https://newsflash.ink/static/favicon.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="NEWSFLASH — Your Daily Dose of What Matters">
+    <meta name="twitter:description" content="Interesting stories, useful context, and a better way to keep up with the world.">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "NEWSFLASH",
+      "alternateName": ["NEWSFLASH.ink", "Newsflash"],
+      "url": "https://newsflash.ink/"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "NEWSFLASH",
+      "url": "https://newsflash.ink/",
+      "logo": "https://newsflash.ink/static/favicon.png",
+      "description": "An independent news-curation project that helps readers discover interesting stories from established journalistic sources."
+    }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
