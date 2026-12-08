@@ -1831,7 +1831,7 @@ COSMETICS = {
         {"id": "ocean-current", "name": "Ocean Current", "description": "A whole lot of wave. Best equipped while following a developing story.", "threshold": 750, "background": "#287A9B", "foreground": "#FFFFFF", "pattern": "waves"},
         {"id": "cherry-headline", "name": "Cherry Headline", "description": "Sweet, sharp, and impossible to miss. Front-page material.", "threshold": 900, "background": "#C65C65", "foreground": "#FFFFFF", "pattern": "comic"},
         {"id": "lemon-drop", "name": "Lemon Drop", "description": "Bright enough to wake up the entire newsroom. Possibly the printers too.", "threshold": 1100, "background": "#F4E77B", "foreground": "#29230A", "pattern": "halftone"},
-        {"id": "midnight-edition", "name": "Midnight Edition", "description": "A spooky little night shift, with ghosts, bats and a haunted house.", "threshold": 1300, "background": "#29243D", "foreground": "#F8D982", "pattern": "haunted"},
+        {"id": "midnight-edition", "name": "Midnight Edition", "description": "A quiet midnight sky scattered with little golden stars.", "threshold": 1300, "background": "#29243D", "foreground": "#F8D982", "pattern": "stars"},
         {"id": "candy-stripe", "name": "Candy Stripe", "description": "A sweet-shop spill of wrapped sweets, candy canes and peppermint twists.", "threshold": 1500, "background": "#F5B8A8", "foreground": "#572B2B", "pattern": "candy"},
         {"id": "forest-report", "name": "Forest Report", "description": "A little woodland tucked along the bottom edge, complete with a row of pine trees.", "threshold": 1750, "background": "#315D48", "foreground": "#F0F5D8", "pattern": "forest"},
         {"id": "arctic-flash", "name": "Arctic Flash", "description": "A flurry of little snowflakes drifting across a frosty edition.", "threshold": 2000, "background": "#D9F0F4", "foreground": "#164B58", "pattern": "snow"},
@@ -1850,12 +1850,7 @@ COSMETICS = {
         {"id": "prism-pop", "name": "Prism Pop", "description": "A kaleidoscope escaped the arts desk and landed on your leaderboard row.", "threshold": 17500, "background": "#B7A7E8", "foreground": "#241B3D", "pattern": "honeycomb"},
         {"id": "black-tie", "name": "Black Tie", "description": "The gala edition. Dress code: impeccable taste and an unreasonable number of articles.", "threshold": 20000, "background": "#101820", "foreground": "#F7E7B4", "pattern": "checker"},
         {"id": "legendary-front-page", "name": "Legendary Front Page", "description": "Confetti, fanfare, and a suspiciously large printing budget. You've earned the splash.", "threshold": 25000, "background": "#F7D36B", "foreground": "#171717", "pattern": "confetti"},
-        {"id": "press-room", "name": "Press Room", "description": "Typewriters, pencils and flying front pages from the heart of the newsroom.", "threshold": 30000, "background": "#D8D0B8", "foreground": "#28251F", "pattern": "pressroom"},
-        {"id": "lost-treasure", "name": "Lost Treasure", "description": "A battered map, a compass and a chest full of hard-earned discoveries.", "threshold": 35000, "background": "#D5A85D", "foreground": "#38230D", "pattern": "treasure"},
-        {"id": "deep-current", "name": "Deep Current", "description": "Jellyfish, coral and curious little creatures from the ocean floor.", "threshold": 40000, "background": "#174C68", "foreground": "#D2F5F2", "pattern": "current"},
-        {"id": "mad-science", "name": "Mad Science", "description": "Bubbling flasks, test tubes and experiments that are probably fine.", "threshold": 45000, "background": "#B9D89B", "foreground": "#24351D", "pattern": "science"},
-        {"id": "breakfast-bulletin", "name": "Breakfast Bulletin", "description": "Toast, eggs and a fresh cup of coffee to start the morning.", "threshold": 50000, "background": "#F2D49B", "foreground": "#49301C", "pattern": "breakfast"},
-        {"id": "air-mail", "name": "Air Mail", "description": "Paper planes, postage stamps and messages from somewhere interesting.", "threshold": 55000, "background": "#B9DDF0", "foreground": "#21425A", "pattern": "airmail"}
+
     ],
 }
 
