@@ -151,9 +151,19 @@
    button.disabled = true;
    button.classList.add('is-loading');
    try {
-     const response = await fetch('{{ url_for("suggest_username") }}', {headers: {'Accept': 'application/json'}});
-     const data = await response.json();
-     if (!response.ok || !data.username) throw new Error(data.error || 'Could not generate a username.');
+     const response = await fetch('{{ url_for("suggest_username") }}', {
+       method: 'GET',
+       credentials: 'same-origin',
+       cache: 'no-store',
+       headers: {'Accept': 'application/json'}
+     });
+     const responseText = await response.text();
+     let data;
+     try { data = JSON.parse(responseText); }
+     catch (_) {
+       throw new Error(`Username generator returned an unexpected response (HTTP ${response.status}). Please refresh and try again.`);
+     }
+     if (!response.ok || !data.username) throw new Error(data.error || `Could not generate a username (HTTP ${response.status}).`);
      field.value = data.username;
      field.focus();
      field.setSelectionRange(field.value.length, field.value.length);
