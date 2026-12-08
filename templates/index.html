@@ -584,6 +584,34 @@ updateHomeStats();
     if (close) close.addEventListener("click", () => localStorage.setItem(key, "1"));
 })();
 </script>
+<script>
+(() => {
+    const cookieName = "newsflash_xp_toast";
+
+    function showPendingArticleXP() {
+        const match = document.cookie.match(new RegExp("(?:^|;\\\\s*)" + cookieName + "=(\\\\d+)"));
+        if (!match) return;
+
+        // Consume it immediately so focus/pageshow cannot show the reward twice.
+        document.cookie = cookieName + "=; Max-Age=0; path=/; SameSite=Lax";
+        const amount = Math.max(0, Number(match[1]) || 0);
+        if (!amount) return;
+
+        document.querySelector(".article-xp-toast")?.remove();
+        const toast = document.createElement("div");
+        toast.className = "article-xp-toast";
+        toast.setAttribute("role", "status");
+        toast.setAttribute("aria-live", "polite");
+        toast.textContent = `+${amount} EXP`;
+        document.body.appendChild(toast);
+        window.setTimeout(() => toast.remove(), 1700);
+    }
+
+    window.addEventListener("focus", showPendingArticleXP);
+    window.addEventListener("pageshow", showPendingArticleXP);
+    showPendingArticleXP();
+})();
+</script>
 {% include "partials/floating_daily_goals.html" %}
 </body>
 </html>
