@@ -1684,6 +1684,7 @@ def robots_txt():
         "Disallow: /api/\n"
         "Disallow: /out/\n"
         "Disallow: /profile\n"
+        "Disallow: /saved\n"
         "Disallow: /customise\n"
         "Disallow: /achievements\n"
         "Disallow: /logout\n"
