@@ -203,6 +203,34 @@
         </div>
     </section>
 
+    {% if debug_mode %}
+    <section class="newsflash-debug-panel" aria-labelledby="debug-panel-title">
+        <div class="newsflash-debug-heading">
+            <span class="newsflash-debug-tag">PRIVATE DEVELOPER TOOLS</span>
+            <h2 id="debug-panel-title">Debug mode</h2>
+            <p>These controls are only available to the <strong>shloke</strong> account.</p>
+        </div>
+        <div class="newsflash-debug-grants">
+            <label for="debug-xp-amount">Give yourself XP</label>
+            <div class="newsflash-debug-controls">
+                <input id="debug-xp-amount" type="number" min="1" max="100000" value="100">
+                <button type="button" class="debug-xp-grant" data-amount="10">+10 XP</button>
+                <button type="button" class="debug-xp-grant" data-amount="50">+50 XP</button>
+                <button type="button" class="debug-xp-grant" data-amount="100">+100 XP</button>
+                <button type="button" id="debug-xp-custom">Give amount</button>
+            </div>
+        </div>
+        <div class="newsflash-debug-reset">
+            <div>
+                <strong>Set XP to zero</strong>
+                <p>Deletes your XP transactions, immediately setting your leaderboard score to 0. Your reading history and achievement unlocks are kept.</p>
+            </div>
+            <button type="button" id="debug-xp-reset">Set XP to 0</button>
+        </div>
+        <p class="newsflash-debug-feedback" id="debug-xp-feedback" role="status" aria-live="polite"></p>
+    </section>
+    {% endif %}
+
 <section class="profile-stat">
     <div class="profile-stat-icon">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -256,5 +284,45 @@ updateProfileStats();
 })();
 </script>
 {% include "partials/floating_daily_goals.html" %}
+{% if debug_mode %}
+<script>
+(() => {
+    const endpoint = "/api/debug/xp";
+    const csrfToken = {{ debug_csrf_token|tojson }};
+    const amountField = document.getElementById("debug-xp-amount");
+    const feedback = document.getElementById("debug-xp-feedback");
+    const controls = [...document.querySelectorAll(".debug-xp-grant"), document.getElementById("debug-xp-custom"), document.getElementById("debug-xp-reset")].filter(Boolean);
+
+    async function updateXP(action, amount) {
+        feedback.textContent = "Updating XP…";
+        controls.forEach(button => button.disabled = true);
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {"Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": csrfToken},
+                body: JSON.stringify({action, amount})
+            });
+            const data = await response.json();
+            if (!response.ok || !data.ok) throw new Error(data.error || "Could not update XP.");
+            feedback.textContent = action === "reset" ? "XP reset to 0. Reloading…" : "XP updated. Reloading…";
+            window.location.reload();
+        } catch (error) {
+            feedback.textContent = error.message || "Something went wrong.";
+            controls.forEach(button => button.disabled = false);
+        }
+    }
+
+    document.querySelectorAll(".debug-xp-grant").forEach(button => {
+        button.addEventListener("click", () => updateXP("grant", Number(button.dataset.amount)));
+    });
+    document.getElementById("debug-xp-custom").addEventListener("click", () => updateXP("grant", Number(amountField.value)));
+    document.getElementById("debug-xp-reset").addEventListener("click", () => {
+        if (window.confirm("Set your NEWSFLASH XP to 0? Your leaderboard score will also become 0.")) updateXP("reset");
+    });
+})();
+</script>
+{% endif %}
+
 </body>
 </html>
