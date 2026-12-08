@@ -2409,6 +2409,7 @@ def saved_stories():
 def outbound(article_id):
     visitor_id = g.visitor_id
     now = datetime.now(timezone.utc).isoformat()
+    xp_awarded = False
 
     with get_db() as conn:
         article = conn.execute(
@@ -2433,10 +2434,24 @@ def outbound(article_id):
                        VALUES (?, ?, 'article_read', ?, ?)""",
                     (visitor_id, XP_PER_ARTICLE, str(article_id), now))
                 evaluate_achievements(conn, visitor_id)
+                xp_awarded = True
 
         destination = article["url"]
 
-    return redirect(destination, code=302)
+    response = redirect(destination, code=302)
+    if xp_awarded:
+        # The home page consumes this one-shot cookie when the reader returns
+        # from the publisher's site (or switches back to the original tab).
+        response.set_cookie(
+            "newsflash_xp_toast",
+            str(XP_PER_ARTICLE),
+            max_age=600,
+            httponly=False,
+            secure=request.is_secure,
+            samesite="Lax",
+            path="/",
+        )
+    return response
 
 @app.route("/api/me/stats")
 def my_stats():
