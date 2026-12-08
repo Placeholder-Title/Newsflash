@@ -197,16 +197,25 @@ window.addEventListener("pageshow", updateHomeStats);
         </div>
         <div class="feed-filter-heading">
             <span class="eyebrow">PICK YOUR RABBIT HOLE</span>
-            <a class="saved-stories-link" href="{{ url_for('saved_stories') if is_signed_in else url_for('account', mode='register') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4v-17Z"/></svg>
-                SAVED STORIES
-            </a>
+            <div class="feed-filter-actions">
+                <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="category-filter-menu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="12" cy="18" r="1.5"/></svg>
+                    <span>FILTERS</span>
+                    <span class="filter-current" id="filter-current">ALL</span>
+                </button>
+                <a class="saved-stories-link" href="{{ url_for('saved_stories') if is_signed_in else url_for('account', mode='register') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4v-17Z"/></svg>
+                    SAVED STORIES
+                </a>
+            </div>
         </div>
-        <div class="category-filters" role="group" aria-label="Filter stories by category">
-            <button type="button" class="category-filter is-active" data-category-filter="all" aria-pressed="true">ALL <span>{{ articles|length }}</span></button>
-            {% for category in articles|map(attribute='category')|unique|sort %}
-            <button type="button" class="category-filter" data-category-filter="{{ category|lower }}" aria-pressed="false">{{ category|upper }} <span>{{ articles|selectattr('category', 'equalto', category)|list|length }}</span></button>
-            {% endfor %}
+        <div class="category-filter-menu" id="category-filter-menu" hidden>
+            <div class="category-filters" role="group" aria-label="Filter stories by category">
+                <button type="button" class="category-filter is-active" data-category-filter="all" aria-pressed="true">ALL <span>{{ articles|length }}</span></button>
+                {% for category in articles|map(attribute='category')|unique|sort %}
+                <button type="button" class="category-filter" data-category-filter="{{ category|lower }}" aria-pressed="false">{{ category|upper }} <span>{{ articles|selectattr('category', 'equalto', category)|list|length }}</span></button>
+                {% endfor %}
+            </div>
         </div>
         <p class="filter-result-count" id="filter-result-count" aria-live="polite">Showing {{ articles|length }} stories</p>
         </section>
@@ -323,13 +332,40 @@ function setupCategoryFilters() {
     const buttons = document.querySelectorAll("[data-category-filter]");
     const cards = [...document.querySelectorAll(".article-card[data-article-id]")];
     const count = document.getElementById("filter-result-count");
+    const toggle = document.getElementById("filter-toggle");
+    const menu = document.getElementById("category-filter-menu");
+    const current = document.getElementById("filter-current");
+
+    const closeMenu = () => {
+        if (!toggle || !menu) return;
+        menu.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+    };
+    if (toggle && menu) {
+        toggle.addEventListener("click", () => {
+            const opening = menu.hidden;
+            menu.hidden = !opening;
+            toggle.setAttribute("aria-expanded", String(opening));
+        });
+        document.addEventListener("click", event => {
+            if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) closeMenu();
+        });
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                closeMenu();
+                toggle.focus();
+            }
+        });
+    }
+
     buttons.forEach(button => button.addEventListener("click", () => {
         const category = button.dataset.categoryFilter;
         buttons.forEach(item => {
-            const active = item === button;
+            const active = item.dataset.categoryFilter === category;
             item.classList.toggle("is-active", active);
             item.setAttribute("aria-pressed", String(active));
         });
+        if (current) current.textContent = button.childNodes[0].textContent.trim();
         let visible = 0;
         cards.forEach(card => {
             const matches = category === "all" || card.dataset.category === category;
@@ -337,6 +373,7 @@ function setupCategoryFilters() {
             if (matches) visible++;
         });
         if (count) count.textContent = `Showing ${visible} ${visible === 1 ? "story" : "stories"}`;
+        closeMenu();
     }));
 }
 
