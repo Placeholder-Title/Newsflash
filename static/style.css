@@ -2793,9 +2793,6 @@ button:active,
 :where(button, a, input, select, textarea):focus-visible {
     outline-offset:3px;
 }
-.xp-progress-fill, .achievement-progress-track span, .edition-progress-track span {
-    will-change:width;
-}
 .xp-total-number.is-updating { animation:xp-number-pop .32s ease-out; }
 @keyframes xp-number-pop {
     0% { transform:translateY(3px) scale(.96); opacity:.55; }
