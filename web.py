@@ -1655,19 +1655,19 @@ def get_articles():
 @app.route("/robots.txt")
 def robots_txt():
     response = make_response(
-        "User-agent: *\\n"
-        "Allow: /\\n"
-        "Disallow: /account\\n"
-        "Disallow: /api/\\n"
-        "Disallow: /out/\\n"
-        "Disallow: /profile\\n"
-        "Disallow: /customise\\n"
-        "Disallow: /achievements\\n"
-        "Disallow: /logout\\n"
-        "Disallow: /verify-email/\\n"
-        "Disallow: /reset-password/\\n"
-        "\\n"
-        "Sitemap: https://newsflash.ink/sitemap.xml\\n"
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /account\n"
+        "Disallow: /api/\n"
+        "Disallow: /out/\n"
+        "Disallow: /profile\n"
+        "Disallow: /customise\n"
+        "Disallow: /achievements\n"
+        "Disallow: /logout\n"
+        "Disallow: /verify-email/\n"
+        "Disallow: /reset-password/\n"
+        "\n"
+        "Sitemap: https://newsflash.ink/sitemap.xml\n"
     )
     response.headers["Content-Type"] = "text/plain; charset=utf-8"
     return response
@@ -2222,8 +2222,8 @@ def article_quiz(article_id):
                 "additionalProperties": False
             }
             source_text = (
-                f"Headline: {article['title']}\\n"
-                f"Article summary: {article['ai_summary'] or article['summary'] or ''}\\n"
+                f"Headline: {article['title']}\n"
+                f"Article summary: {article['ai_summary'] or article['summary'] or ''}\n"
                 f"Why it matters: {article['ai_why_important'] or ''}"
             )
             try:
