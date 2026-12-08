@@ -2642,3 +2642,5 @@ button:active,
 
 /* NEWSFLASH administrator identity badge */
 .admin-badge{display:inline-flex;align-items:center;vertical-align:middle;margin-left:7px;padding:3px 7px;border:2px solid #211d18;border-radius:4px;background:#f4c96b;color:#211d18;font-family:"Fredoka",sans-serif;font-size:.68rem;font-weight:800;letter-spacing:.08em;line-height:1.1;box-shadow:2px 2px 0 #211d18}
+
+.username-change-title{margin:0 0 6px;font:24px "Lilita One",sans-serif}.username-change-form small{line-height:1.4;opacity:.8}.username-change-countdown{padding:10px 12px;background:#f6dfc5;border:2px solid var(--ink);font-weight:600}.username-change-form input:disabled{opacity:.65;cursor:not-allowed}
