@@ -367,18 +367,11 @@ function setupCategoryFilters() {
         });
         if (current) current.textContent = button.childNodes[0].textContent.trim();
         let visible = 0;
-        const visibleCards = [];
         cards.forEach(card => {
             const matches = category === "all" || card.dataset.category === category;
             card.hidden = !matches;
-            if (matches) {
-                visible++;
-                visibleCards.push(card);
-                card.classList.remove("filter-reveal");
-            }
+            if (matches) visible++;
         });
-        // Restart the short reveal in the next frame without forcing layout reads.
-        requestAnimationFrame(() => visibleCards.forEach(card => card.classList.add("filter-reveal")));
         if (count) count.textContent = `Showing ${visible} ${visible === 1 ? "story" : "stories"}`;
         closeMenu();
     }));
