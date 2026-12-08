@@ -2769,3 +2769,48 @@ button:active,
 @media (prefers-reduced-motion:reduce) {
     .xp-total-number.is-updating { animation:none!important; }
 }
+
+
+/* Illustrated nameplates: static SVG tiles keep these lightweight. */
+.leader-row[style*="--row-bg"].nameplate-alert,
+.cosmetic-swatch.nameplate-alert,
+.cosmetic-nameplate.nameplate-alert {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116' height='72' viewBox='0 0 116 72'%3E%3Cg fill='%23fff' fill-opacity='.23' font-family='Arial,sans-serif' font-weight='900' font-size='54'%3E%3Ctext x='8' y='52' transform='rotate(-13 20 40)'%3E!%3C/text%3E%3Ctext x='66' y='67' transform='rotate(12 78 55)'%3E!%3C/text%3E%3C/g%3E%3C/svg%3E");
+ background-size:116px 72px;
+}
+.leader-row[style*="--row-bg"].nameplate-forest,
+.cosmetic-swatch.nameplate-forest,
+.cosmetic-nameplate.nameplate-forest {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='58' viewBox='0 0 180 58'%3E%3Cg fill='%23e9f2cf' fill-opacity='.32' stroke='%231b3d2b' stroke-opacity='.28' stroke-width='1'%3E%3Cpath d='M4 48 18 18 32 48h-8v8h-8v-8zM31 51 46 10 61 51h-9v5h-12v-5zM67 49 80 22 93 49h-7v7H74v-7zM105 52 121 8 137 52h-9v4h-14v-4zM145 49 158 19 171 49h-8v7h-10v-7z'/%3E%3C/g%3E%3C/svg%3E");
+ background-size:180px 58px;background-position:left bottom;background-repeat:repeat-x;
+}
+.leader-row[style*="--row-bg"].nameplate-candy,
+.cosmetic-swatch.nameplate-candy,
+.cosmetic-nameplate.nameplate-candy {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='156' height='76' viewBox='0 0 156 76'%3E%3Cg stroke='%23572b2b' stroke-width='2' stroke-linejoin='round'%3E%3Cg transform='rotate(-18 27 25)'%3E%3Cpath d='m5 20 9-8h27l9 8-9 8H14z' fill='%23fff2df'/%3E%3Cpath d='m14 12 8 16m8-16 8 16' stroke='%23e65b65' stroke-width='5'/%3E%3C/g%3E%3Cg transform='rotate(18 112 22)'%3E%3Cpath d='M105 37V18a10 10 0 0 1 20 0v5' fill='none' stroke='%23fff2df' stroke-width='8'/%3E%3Cpath d='M105 37V18a10 10 0 0 1 20 0v5' fill='none' stroke='%23e65b65' stroke-width='3' stroke-dasharray='7 5'/%3E%3C/g%3E%3Cpath d='m67 49 7-6 7 6-7 6z' fill='%23fff2df'/%3E%3Cpath d='m74 43v12' stroke='%23e65b65'/%3E%3C/g%3E%3C/svg%3E");
+ background-size:156px 76px;
+}
+.leader-row[style*="--row-bg"].nameplate-cityscape,
+.cosmetic-swatch.nameplate-cityscape,
+.cosmetic-nameplate.nameplate-cityscape {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='58' viewBox='0 0 180 58'%3E%3Cg fill='%23173b59' fill-opacity='.19'%3E%3Cpath d='M0 58V30h19V17h17v41H0zm39 0V25h23v-9h12v42H39zm39 0V34h17V8h19v50H78zm42 0V23h18v-8h15v43h-33zm37 0V31h23v27h-23z'/%3E%3C/g%3E%3Cg fill='%23fff' fill-opacity='.52'%3E%3Cpath d='M7 24h4v4H7zm9 0h4v4h-4zm29 7h4v4h-4zm10-10h4v4h-4zm49-5h4v4h-4zm10 0h4v4h-4zm21 16h4v4h-4zm22-5h4v4h-4z'/%3E%3C/g%3E%3C/svg%3E");
+ background-size:180px 58px;background-position:left bottom;background-repeat:repeat-x;
+}
+.leader-row[style*="--row-bg"].nameplate-snow,
+.cosmetic-swatch.nameplate-snow,
+.cosmetic-nameplate.nameplate-snow {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='72' viewBox='0 0 92 72'%3E%3Cg stroke='%23fff' stroke-opacity='.62' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M20 8v22m-9-17 18 12m0-12L11 25M68 38v25m-10-18 20 11m0-11L58 56M68 5v13m-6-10 12 7m0-7-12 7'/%3E%3C/g%3E%3C/svg%3E");
+ background-size:92px 72px;
+}
+.leader-row[style*="--row-bg"].nameplate-lightning,
+.cosmetic-swatch.nameplate-lightning,
+.cosmetic-nameplate.nameplate-lightning {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='108' height='72' viewBox='0 0 108 72'%3E%3Cg fill='%23a9f5d0' fill-opacity='.25'%3E%3Cpath d='M17 3 5 39h15l-5 29 28-42H27l8-23zM82 7 72 34h12l-4 22 22-32H90l6-17z'/%3E%3C/g%3E%3C/svg%3E");
+ background-size:108px 72px;
+}
+.leader-row[style*="--row-bg"].nameplate-palms,
+.cosmetic-swatch.nameplate-palms,
+.cosmetic-nameplate.nameplate-palms {
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='72' viewBox='0 0 150 72'%3E%3Cg fill='none' stroke='%23123e36' stroke-opacity='.27' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M24 72Q28 39 20 8M20 12Q2 5 2 20Q12 19 20 12M21 14Q17-2 32 2Q34 11 21 14M22 16Q43 5 43 22Q31 25 22 16M20 18Q1 27 10 37Q18 29 20 18M21 18Q39 23 34 37Q24 31 21 18M111 72Q114 43 106 23M106 26Q91 15 89 29Q99 31 106 26M107 27Q109 10 122 15Q121 25 107 27M108 29Q129 20 130 35Q119 39 108 29'/%3E%3C/g%3E%3C/svg%3E");
+ background-size:150px 72px;background-position:left bottom;background-repeat:repeat-x;
+}
