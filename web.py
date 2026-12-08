@@ -1659,7 +1659,7 @@ def impact():
         total_discoveries = conn.execute(
             "SELECT COUNT(*) FROM visitor_articles"
         ).fetchone()[0]
-        registered_visitors = conn.execute("SELECT COUNT(*) FROM site_page_visits WHERE is_registered = 1").fetchone()[0]
+        registered_visitors = conn.execute("SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits WHERE is_registered = 1").fetchone()[0]
         anonymous_visitors = conn.execute("SELECT COUNT(*) FROM site_page_visits WHERE is_registered = 0").fetchone()[0]
         today_discoveries = conn.execute(
             "SELECT first_clicked_at FROM visitor_articles"
