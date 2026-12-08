@@ -67,6 +67,7 @@
         <form method="post" action="{{ url_for('account') }}" class="account-form">
           <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
           <input type="hidden" name="action" value="register">
+          <input type="hidden" name="username_mode" value="custom">
           <fieldset class="username-choice">
             <legend>Your NEWSFLASH username</legend>
             <div class="username-input-wrap">
