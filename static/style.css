@@ -2827,6 +2827,18 @@ button:active,
 
 
 
+
+/* Apply the same contrast treatment to the level line beneath each username. */
+.leader-row[style*="--row-bg"].nameplate-cityscape .leader-level,
+.leader-row[style*="--row-bg"].nameplate-planets .leader-level {
+    -webkit-text-stroke: 1.1px #171717;
+    paint-order: stroke fill;
+    text-shadow: 1px 1px 0 #171717, -1px -1px 0 #171717;
+}
+.leader-row[style*="--row-bg"].nameplate-cityscape .leader-level {
+    color: #fff !important;
+}
+
 /* High-contrast lettering for illustrated city and space nameplates. */
 .leader-row[style*="--row-bg"].nameplate-cityscape .leader-name .cosmetic-username,
 .leader-row[style*="--row-bg"].nameplate-planets .leader-name .cosmetic-username,
