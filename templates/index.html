@@ -185,7 +185,6 @@ window.addEventListener("pageshow", updateHomeStats);
 
     <section class="articles">
 
-        {% if loop.index == 1 %}
         <section class="feed-tools" aria-label="Explore today's edition">
         <div class="edition-progress" aria-live="polite">
             <div class="edition-progress-copy">
@@ -211,7 +210,6 @@ window.addEventListener("pageshow", updateHomeStats);
         </div>
         <p class="filter-result-count" id="filter-result-count" aria-live="polite">Showing {{ articles|length }} stories</p>
         </section>
-        {% endif %}
 
         {% for article in articles %}
 
