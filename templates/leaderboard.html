@@ -134,8 +134,8 @@
                         <div class="leader-details">
                             <span class="leader-name">
                                 <span class="cosmetic-username">{{ reader.display_name }}</span>
-                                {% if reader.is_verified_account %}
-                                    <span class="verified-badge" title="Email verified account">VERIFIED</span>
+                                {% if reader.is_admin %}
+                                    <span class="admin-badge" title="NEWSFLASH administrator">ADMIN</span>
                                 {% endif %}
                                 {% if reader.is_current %}
                                     <span class="you-label">YOU</span>
@@ -168,8 +168,8 @@
                         <div class="leader-details">
                             <span class="leader-name">
                                 <span class="cosmetic-username">{{ current_name }}</span>
-                                {% if current_is_verified %}
-                                    <span class="verified-badge" title="Email verified account">[VERIFIED]</span>
+                                {% if current_is_admin %}
+                                    <span class="admin-badge" title="NEWSFLASH administrator">ADMIN</span>
                                 {% endif %}
                                 <span class="you-label">YOU</span>
                             </span>
