@@ -261,7 +261,13 @@ async function updateProfileStats() {
         if (!response.ok) return;
         const data = await response.json();
         document.getElementById("articles-read").textContent = data.articles_read;
-        document.getElementById("xp-total").textContent = data.xp;
+        const xpTotal = document.getElementById("xp-total");
+        if (xpTotal.textContent.trim() !== String(data.xp)) {
+            xpTotal.textContent = data.xp;
+            xpTotal.classList.remove("is-updating");
+            void xpTotal.offsetWidth;
+            xpTotal.classList.add("is-updating");
+        }
         document.getElementById("level-number").textContent = `LEVEL ${data.level}`;
         document.getElementById("level-title").textContent = data.level_title;
         document.getElementById("level-emblem-use").setAttribute("href", `#level-icon-${data.level_icon}`);
