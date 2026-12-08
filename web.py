@@ -247,13 +247,17 @@ def validate_username(value, conn, *, exclude_user_id=None):
 
 @app.get("/api/username/suggestion")
 def suggest_username():
-    conn = get_db()
     try:
-        return jsonify({"username": generate_unique_username(conn)})
+        with get_db() as conn:
+            username = generate_unique_username(conn)
+        response = jsonify({"username": username})
+        response.headers["Cache-Control"] = "no-store"
+        return response
     except RuntimeError:
         return jsonify({"error": "Could not generate a username. Please try again."}), 503
-    finally:
-        conn.close()
+    except Exception:
+        app.logger.exception("Username suggestion endpoint failed")
+        return jsonify({"error": "The username generator encountered a server error. Please try again."}), 500
 
 
 def generate_unique_username(conn):
