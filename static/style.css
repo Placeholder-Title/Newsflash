@@ -2727,3 +2727,34 @@ button:active,
 @keyframes filter-menu-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.feed-filter-actions{gap:6px}.filter-toggle{padding:5px 8px;font-size:.7rem}.category-filter-menu{padding:8px}}
 @media(prefers-reduced-motion:reduce){.category-filter-menu{animation:none}}
+
+
+/* One-shot article XP reward toast */
+.article-xp-toast{
+    position:fixed;
+    top:24px;
+    right:24px;
+    z-index:10000;
+    padding:10px 17px;
+    background:#f2a65a;
+    color:#171717;
+    border:2.5px solid #171717;
+    border-radius:6px;
+    box-shadow:4px 4px 0 #171717;
+    font:700 1rem "Lilita One",sans-serif;
+    letter-spacing:.04em;
+    pointer-events:none;
+    animation:article-xp-float 1.6s cubic-bezier(.2,.7,.2,1) forwards;
+}
+@keyframes article-xp-float{
+    0%{opacity:0;transform:translateY(12px) rotate(-2deg)}
+    12%{opacity:1;transform:translateY(0) rotate(1deg)}
+    68%{opacity:1;transform:translateY(-24px) rotate(1deg)}
+    100%{opacity:0;transform:translateY(-48px) rotate(2deg)}
+}
+@media(max-width:600px){
+    .article-xp-toast{top:14px;right:14px;padding:9px 14px;font-size:.92rem}
+}
+@media(prefers-reduced-motion:reduce){
+    .article-xp-toast{animation:none;opacity:1}
+}
