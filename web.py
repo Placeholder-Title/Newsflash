@@ -1649,6 +1649,53 @@ def get_articles():
 
 
 # ========================================
+# SEARCH ENGINE DISCOVERY
+# ========================================
+
+@app.route("/robots.txt")
+def robots_txt():
+    response = make_response(
+        "User-agent: *\\n"
+        "Allow: /\\n"
+        "Disallow: /account\\n"
+        "Disallow: /api/\\n"
+        "Disallow: /out/\\n"
+        "Disallow: /profile\\n"
+        "Disallow: /customise\\n"
+        "Disallow: /achievements\\n"
+        "Disallow: /logout\\n"
+        "Disallow: /verify-email/\\n"
+        "Disallow: /reset-password/\\n"
+        "\\n"
+        "Sitemap: https://newsflash.ink/sitemap.xml\\n"
+    )
+    response.headers["Content-Type"] = "text/plain; charset=utf-8"
+    return response
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    # Only list public, canonical pages intended for search indexing.
+    pages = (
+        ("https://newsflash.ink/", "daily"),
+        ("https://newsflash.ink/about", "monthly"),
+        ("https://newsflash.ink/impact", "weekly"),
+    )
+    entries = "".join(
+        f"<url><loc>{url}</loc><changefreq>{frequency}</changefreq></url>"
+        for url, frequency in pages
+    )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"{entries}</urlset>"
+    )
+    response = make_response(xml)
+    response.headers["Content-Type"] = "application/xml; charset=utf-8"
+    return response
+
+
+# ========================================
 # HOMEPAGE
 # ========================================
 
