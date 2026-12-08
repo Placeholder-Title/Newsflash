@@ -25,6 +25,7 @@ from flask import (
     session,
     flash,
     url_for,
+    jsonify,
 )
 
 app = Flask(__name__)
