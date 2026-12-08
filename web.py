@@ -1183,6 +1183,29 @@ ON xp_transactions(visitor_id);
             conn.execute("UPDATE visitors SET display_name = NULL")
             conn.execute("INSERT INTO app_migrations(name, applied_at) VALUES (?, ?)", ("account_system_reset_2026_12", datetime.now(timezone.utc).isoformat()))
 
+        # Saved stories deliberately store a metadata snapshot and have no
+        # foreign key to articles: daily editions may purge old article rows.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS saved_articles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id) ON DELETE CASCADE,
+                article_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                source_names TEXT,
+                summary TEXT,
+                why_important TEXT,
+                category TEXT,
+                published_at TEXT,
+                saved_at TEXT NOT NULL,
+                UNIQUE(visitor_id, article_id)
+            )
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_saved_articles_visitor_date
+            ON saved_articles(visitor_id, saved_at DESC)
+        """)
+
         # Add display names to existing visitor databases.
         visitor_columns = {
             row["name"]
@@ -1707,11 +1730,18 @@ def index():
 
     with get_db() as conn:
         articles_read = 0
+        saved_article_ids = set()
         if g.authenticated_user:
             articles_read = conn.execute(
                 "SELECT COUNT(*) FROM visitor_articles WHERE visitor_id = ?",
                 (visitor_id,),
             ).fetchone()[0]
+            saved_article_ids = {
+                row["article_id"] for row in conn.execute(
+                    "SELECT article_id FROM saved_articles WHERE visitor_id = ?",
+                    (visitor_id,),
+                ).fetchall()
+            }
 
     return render_template(
         "index.html",
@@ -1720,6 +1750,7 @@ def index():
         articles_read=articles_read,
         edition_date=edition_date,
         is_signed_in=bool(g.authenticated_user),
+        saved_article_ids=saved_article_ids,
     )
 
 # ========================================
@@ -2274,6 +2305,92 @@ def article_quiz(article_id):
         "previous_score": previous["score"] if previous else None,
         "total": previous["total"] if previous else len(quiz["questions"]),
     }
+
+
+# ========================================
+# SAVED STORIES
+# ========================================
+
+def valid_api_csrf():
+    expected = session.get("auth_csrf", "")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    return bool(expected and supplied and secrets.compare_digest(expected, supplied))
+
+
+@app.route("/api/saved/<int:article_id>", methods=["POST", "DELETE"])
+def toggle_saved_article(article_id):
+    if not g.authenticated_user:
+        return jsonify({"error": "Sign in to save stories."}), 401
+    if not valid_api_csrf():
+        return jsonify({"error": "Security check failed. Refresh the page and try again."}), 403
+
+    with get_db() as conn:
+        if request.method == "DELETE":
+            conn.execute(
+                "DELETE FROM saved_articles WHERE visitor_id = ? AND article_id = ?",
+                (g.visitor_id, article_id),
+            )
+            return jsonify({"ok": True, "saved": False})
+
+        article = conn.execute("""
+            SELECT a.id, a.title, a.url, a.summary, a.ai_summary,
+                   a.ai_why_important, a.ai_category, a.published_at,
+                   a.first_seen_at, GROUP_CONCAT(DISTINCT s.name) AS source_names
+            FROM articles a
+            LEFT JOIN article_sources ax ON ax.article_id = a.id
+            LEFT JOIN sources s ON s.id = ax.source_id
+            WHERE a.id = ?
+            GROUP BY a.id
+        """, (article_id,)).fetchone()
+        if article is None:
+            return jsonify({"error": "This story is no longer available to save."}), 404
+
+        category_aliases = {
+            "nature": "Nature", "environment": "Nature", "wildlife": "Nature",
+            "science": "Science", "technology": "Technology", "tech": "Technology",
+            "world": "Foreign Affairs", "foreign affairs": "Foreign Affairs",
+            "international": "Foreign Affairs", "geopolitics": "Foreign Affairs",
+            "india": "India", "business": "Business", "economy": "Business",
+            "health": "Health", "medicine": "Health", "art": "Art & Culture",
+            "culture": "Art & Culture", "art & culture": "Art & Culture",
+            "oddities": "Oddities", "general": "General",
+        }
+        raw_category = (article["ai_category"] or "").strip().casefold()
+        category = category_aliases.get(raw_category, "General")
+        conn.execute("""
+            INSERT INTO saved_articles
+                (visitor_id, article_id, title, url, source_names, summary,
+                 why_important, category, published_at, saved_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(visitor_id, article_id) DO UPDATE SET
+                title=excluded.title, url=excluded.url,
+                source_names=excluded.source_names, summary=excluded.summary,
+                why_important=excluded.why_important, category=excluded.category,
+                published_at=excluded.published_at
+        """, (
+            g.visitor_id, article["id"], article["title"], article["url"],
+            article["source_names"] or "Unknown source",
+            article["ai_summary"] or article["summary"] or "",
+            article["ai_why_important"] or "", category,
+            article["published_at"] or article["first_seen_at"],
+            datetime.now(timezone.utc).isoformat(),
+        ))
+    return jsonify({"ok": True, "saved": True})
+
+
+@app.route("/saved")
+def saved_stories():
+    if not g.authenticated_user:
+        return render_template("account_required.html", requested_page=request.path)
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT id, article_id, title, url, source_names, summary,
+                   why_important, category, published_at, saved_at
+            FROM saved_articles
+            WHERE visitor_id = ?
+            ORDER BY saved_at DESC, id DESC
+        """, (g.visitor_id,)).fetchall()
+    return render_template("saved.html", saved_articles=[dict(row) for row in rows])
 
 
 # ========================================
