@@ -2760,65 +2760,12 @@ button:active,
 }
 
 
-/* ========================================
-   LIGHTWEIGHT MICRO-INTERACTIONS
-   Keep motion on compositor-friendly properties.
-======================================== */
-:where(button, .nav-button, .read-button, .leaderboard-join-button, .claim-reward-button,
-       .account-submit, .quiz-submit, .saved-stories-link, .bookmark-button,
-       .filter-toggle, .category-filter, .username-reroll) {
-    -webkit-tap-highlight-color: transparent;
-}
-:where(button, .nav-button, .read-button, .leaderboard-join-button, .claim-reward-button,
-       .account-submit, .quiz-submit, .saved-stories-link, .bookmark-button,
-       .filter-toggle, .category-filter, .username-reroll):active:not(:disabled) {
-    transform: translateY(1px) scale(.985);
-    box-shadow: 1px 1px 0 var(--ink);
-}
-.read-button span { display:inline-block; transition:transform .16s ease; }
-.read-button:hover span { transform:translateX(3px); }
-.nav-button, .read-button, .saved-stories-link, .bookmark-button, .filter-toggle,
-.category-filter, .claim-reward-button, .account-submit, .quiz-submit {
-    transition:transform .16s ease, box-shadow .16s ease, background-color .16s ease, color .16s ease;
-}
-:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    transition:border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
-}
-:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
-    outline:2px solid #d87936;
-    outline-offset:2px;
-    border-color:#d87936;
-    box-shadow:0 0 0 3px rgba(242,139,69,.18);
-}
-:where(button, a, input, select, textarea):focus-visible {
-    outline-offset:3px;
-}
 .xp-total-number.is-updating { animation:xp-number-pop .32s ease-out; }
 @keyframes xp-number-pop {
     0% { transform:translateY(3px) scale(.96); opacity:.55; }
     65% { transform:translateY(-1px) scale(1.035); opacity:1; }
     100% { transform:translateY(0) scale(1); opacity:1; }
 }
-.account-message { animation:micro-toast-in .22s ease-out both; }
-@keyframes micro-toast-in {
-    from { opacity:0; transform:translateY(7px); }
-    to { opacity:1; transform:translateY(0); }
-}
-.article-card.filter-reveal { animation:filter-card-in .18s ease-out both; }
-@keyframes filter-card-in {
-    from { opacity:.55; transform:translateY(5px); }
-    to { opacity:1; transform:translateY(0); }
-}
-.category-filter-menu { transform-origin:top center; }
-.category-filter-menu:not([hidden]) { animation:filter-menu-in .14s ease-out both; }
-.achievement-sticker { backface-visibility:hidden; }
 @media (prefers-reduced-motion:reduce) {
-    :where(button, .nav-button, .read-button, .leaderboard-join-button, .claim-reward-button,
-           .account-submit, .quiz-submit, .saved-stories-link, .bookmark-button,
-           .filter-toggle, .category-filter, .username-reroll, input, select, textarea,
-           .read-button span, .achievement-sticker, .account-message, .article-card) {
-        animation:none!important;
-        transition:none!important;
-    }
     .xp-total-number.is-updating { animation:none!important; }
 }
