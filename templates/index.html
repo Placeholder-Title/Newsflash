@@ -589,12 +589,12 @@ updateHomeStats();
     const cookieName = "newsflash_xp_toast";
 
     function showPendingArticleXP() {
-        const match = document.cookie.match(new RegExp("(?:^|;\\\\s*)" + cookieName + "=(\\\\d+)"));
-        if (!match) return;
+        const cookie = document.cookie.split(";").map(part => part.trim()).find(part => part.startsWith(cookieName + "="));
+        if (!cookie) return;
 
         // Consume it immediately so focus/pageshow cannot show the reward twice.
         document.cookie = cookieName + "=; Max-Age=0; path=/; SameSite=Lax";
-        const amount = Math.max(0, Number(match[1]) || 0);
+        const amount = Math.max(0, Number(cookie.slice(cookieName.length + 1)) || 0);
         if (!amount) return;
 
         document.querySelector(".article-xp-toast")?.remove();
