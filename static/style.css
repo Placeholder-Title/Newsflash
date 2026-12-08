@@ -2610,3 +2610,15 @@ button:active,
     transition:all .12s ease;
 }
 .quiz-signin-button:hover { transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+
+
+/* Compact username generator control */
+.username-input-wrap{position:relative;width:100%}
+.username-input-wrap #register-username{width:100%;padding-right:112px}
+.username-reroll{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border:2px solid var(--ink);border-radius:9px;background:#f6dfc5;color:var(--ink);font:700 13px "Fredoka",sans-serif;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s}
+.username-reroll:hover{transform:translateY(calc(-50% - 2px));box-shadow:2px 3px 0 var(--ink);background:#f3c99f}
+.username-reroll:active{transform:translateY(-50%);box-shadow:none}
+.username-reroll svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.username-reroll:disabled{opacity:.6;cursor:wait}
+.username-reroll.is-loading svg{animation:username-reroll-spin .7s linear infinite}
+@keyframes username-reroll-spin{to{transform:rotate(360deg)}}
