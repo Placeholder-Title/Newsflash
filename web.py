@@ -1169,6 +1169,8 @@ ON xp_transactions(visitor_id);
         if "username" not in user_columns:
             conn.execute("ALTER TABLE users ADD COLUMN username TEXT")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE) WHERE username IS NOT NULL")
+        if "username_changed_at" not in user_columns:
+            conn.execute("ALTER TABLE users ADD COLUMN username_changed_at TEXT")
 
         # One-time reset for the account-system relaunch: clear all old profiles,
         # XP, achievements and cosmetic state while preserving articles and sources.
@@ -1356,15 +1358,45 @@ def save_visitor_cookie(response):
 @app.route("/account", methods=["GET", "POST"])
 def account():
     if request.method == "GET":
-        return render_template("account.html", mode=request.args.get("mode", "login"))
+        change_available, change_date = True, None
+        if g.authenticated_user:
+            with get_db() as conn:
+                row = conn.execute("SELECT username_changed_at FROM users WHERE id = ?", (g.authenticated_user["id"],)).fetchone()
+            if row and row["username_changed_at"]:
+                last_change = datetime.fromisoformat(row["username_changed_at"])
+                if last_change.tzinfo is None: last_change = last_change.replace(tzinfo=timezone.utc)
+                next_change = last_change + timedelta(days=30)
+                change_available = datetime.now(timezone.utc) >= next_change
+                if not change_available: change_date = next_change.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y")
+        return render_template("account.html", mode=request.args.get("mode", "login"), username_change_available=change_available, username_change_date=change_date)
     if not valid_auth_csrf():
         abort(400)
+
+    action = request.form.get("action")
+    if g.authenticated_user and action == "change_username":
+        requested = normalise_username(request.form.get("username", ""))
+        with get_db() as conn:
+            row = conn.execute("SELECT username_changed_at FROM users WHERE id = ?", (g.authenticated_user["id"],)).fetchone()
+            now_dt = datetime.now(timezone.utc)
+            if row and row["username_changed_at"]:
+                last_change = datetime.fromisoformat(row["username_changed_at"])
+                if last_change.tzinfo is None: last_change = last_change.replace(tzinfo=timezone.utc)
+                if now_dt < last_change + timedelta(days=30):
+                    next_date = (last_change + timedelta(days=30)).astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y")
+                    flash(f"You can change your username again on {next_date}.", "error")
+                    return redirect(url_for("account"))
+            username, error = validate_username(requested, conn, exclude_user_id=g.authenticated_user["id"])
+            if error:
+                flash(error, "error")
+                return redirect(url_for("account"))
+            conn.execute("UPDATE users SET username = ?, username_changed_at = ? WHERE id = ?", (username, now_dt.isoformat(), g.authenticated_user["id"]))
+        g.authenticated_user["username"] = username
+        flash("Username updated! You can change it again in 30 days.", "success")
+        return redirect(url_for("account"))
 
     if g.authenticated_user:
         flash("You are already signed in. Sign out before switching accounts.", "error")
         return redirect(url_for("account"))
-
-    action = request.form.get("action")
     if action == "register":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
