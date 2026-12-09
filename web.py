@@ -1233,6 +1233,16 @@ ON xp_transactions(visitor_id);
             CREATE INDEX IF NOT EXISTS idx_edition_articles_article
                 ON edition_articles(article_id);
         """)
+        # Upgrade existing databases: CREATE TABLE IF NOT EXISTS does not add
+        # columns to an article_quizzes table that was created by an older release.
+        quiz_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(article_quizzes)")
+        }
+        if "quiz_version" not in quiz_columns:
+            conn.execute(
+                "ALTER TABLE article_quizzes ADD COLUMN quiz_version INTEGER NOT NULL DEFAULT 1"
+            )
+
         user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
         if "username" not in user_columns:
             conn.execute("ALTER TABLE users ADD COLUMN username TEXT")
