@@ -3080,3 +3080,10 @@ button:active,
     .quiz-option { font-size: 13px; }
 }
 
+
+
+/* Rotating daily missions */
+.daily-mission-summary{margin:12px 0;padding:10px 12px;border:2px solid #171717;border-radius:10px;background:#f8d77b;box-shadow:3px 3px 0 #171717;font:700 14px "Fredoka",sans-serif;text-align:center}
+.floating-goal-description{margin-top:4px;color:#5f574b;font:12px/1.4 "Fredoka",sans-serif}
+.floating-goal.is-complete{background:#e5f0df}
+.floating-goal-claimed{margin-top:7px;color:#347344;font:700 12px "Fredoka",sans-serif}
