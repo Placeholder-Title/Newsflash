@@ -718,7 +718,7 @@ def get_achievement_metrics(conn, visitor_id):
 def evaluate_achievements(conn, visitor_id):
     """Unlock earned achievements and award their configured XP exactly once."""
     # A legacy Final Piece unlock may have been earned against the old 50-sticker
-    # collection. Keep it only if all 99 other achievements are now unlocked.
+    # collection. Keep it only if all 100 other achievements are now unlocked.
     legacy_final_piece = conn.execute(
         "SELECT 1 FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id = 'the-final-piece'",
         (visitor_id,),
@@ -728,7 +728,7 @@ def evaluate_achievements(conn, visitor_id):
             "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> 'the-final-piece'",
             (visitor_id,),
         ).fetchone()[0]
-        if other_unlocks < 99:
+        if other_unlocks < 100:
             conn.execute(
                 "DELETE FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id = 'the-final-piece'",
                 (visitor_id,),
@@ -1556,7 +1556,7 @@ ON xp_transactions(visitor_id);
                 "SELECT COUNT(*) FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id <> 'the-final-piece'",
                 (row["visitor_id"],),
             ).fetchone()[0]
-            if other_unlocks < 99:
+            if other_unlocks < 100:
                 conn.execute(
                     "DELETE FROM achievement_unlocks WHERE visitor_id = ? AND achievement_id = 'the-final-piece'",
                     (row["visitor_id"],),
@@ -2778,6 +2778,47 @@ def valid_api_csrf():
     expected = session.get("auth_csrf", "")
     supplied = request.headers.get("X-CSRF-Token", "")
     return bool(expected and supplied and secrets.compare_digest(expected, supplied))
+
+
+@app.route("/api/achievements/konami", methods=["POST"])
+def unlock_konami_achievement():
+    """Award the hidden Konami Code achievement once per signed-in reader."""
+    if not g.authenticated_user:
+        return jsonify({"error": "Sign in to save secret achievements."}), 401
+    if not valid_api_csrf():
+        return jsonify({"error": "Security check failed. Refresh the page and try again."}), 403
+
+    achievement = next((item for item in ACHIEVEMENTS if item["id"] == "rollin-around"), None)
+    if achievement is None:
+        abort(500)
+
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        cursor = conn.execute(
+            """INSERT OR IGNORE INTO achievement_unlocks
+               (visitor_id, achievement_id, unlocked_at) VALUES (?, ?, ?)""",
+            (g.visitor_id, achievement["id"], now),
+        )
+        if cursor.rowcount == 1:
+            conn.execute(
+                """INSERT OR IGNORE INTO xp_transactions
+                   (visitor_id, amount, reason, reference_id, created_at)
+                   VALUES (?, ?, 'achievement', ?, ?)""",
+                (g.visitor_id, achievement["xp"], achievement["id"], now),
+            )
+        evaluate_achievements(conn, g.visitor_id)
+        total_xp = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) FROM xp_transactions WHERE visitor_id = ?",
+            (g.visitor_id,),
+        ).fetchone()[0]
+
+    return jsonify({
+        "ok": True,
+        "unlocked": cursor.rowcount == 1,
+        "achievement": achievement["id"],
+        "xp_awarded": achievement["xp"] if cursor.rowcount == 1 else 0,
+        "total_xp": total_xp,
+    })
 
 
 @app.route("/api/saved/<int:article_id>", methods=["POST", "DELETE"])
