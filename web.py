@@ -1121,6 +1121,72 @@ def streak_email_headline():
     return response
 
 
+@app.get("/email/streak-brand.png")
+def streak_email_brand():
+    """Serve the NEWSFLASH masthead as a Gmail-compatible image."""
+    global _STREAK_EMAIL_LILITA_BYTES, _STREAK_EMAIL_FREDOKA_BYTES
+    if "_STREAK_EMAIL_LILITA_BYTES" not in globals() or _STREAK_EMAIL_LILITA_BYTES is None:
+        try:
+            response = requests.get(
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf",
+                timeout=8,
+            )
+            response.raise_for_status()
+            _STREAK_EMAIL_LILITA_BYTES = response.content
+        except requests.RequestException:
+            _STREAK_EMAIL_LILITA_BYTES = (BASE_DIR / "static" / "fonts" / "futura.ttf").read_bytes()
+    if "_STREAK_EMAIL_FREDOKA_BYTES" not in globals() or _STREAK_EMAIL_FREDOKA_BYTES is None:
+        try:
+            response = requests.get(
+                "https://raw.githubusercontent.com/google/fonts/main/ofl/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf",
+                timeout=8,
+            )
+            response.raise_for_status()
+            _STREAK_EMAIL_FREDOKA_BYTES = response.content
+        except requests.RequestException:
+            _STREAK_EMAIL_FREDOKA_BYTES = (BASE_DIR / "static" / "fonts" / "futura.ttf").read_bytes()
+
+    image = Image.new("RGB", (1040, 300), "#fffaf0")
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((110, 8, 930, 190), radius=92, fill="#ff9b45",
+                           outline="#171717", width=8)
+
+    logo_font = ImageFont.truetype(BytesIO(_STREAK_EMAIL_LILITA_BYTES), 132)
+    logo = "NEWSFLASH"
+    bounds = draw.textbbox((0, 0), logo, font=logo_font)
+    logo_x = (1040 - (bounds[2] - bounds[0])) // 2
+    logo_y = 91 - (bounds[1] + bounds[3]) // 2
+    draw.text((logo_x, logo_y), logo, font=logo_font, fill="#171717")
+
+    tagline_font = ImageFont.truetype(BytesIO(_STREAK_EMAIL_FREDOKA_BYTES), 39)
+    try:
+        axes = tagline_font.get_variation_axes()
+        values = [axis.get("default", 100) for axis in axes]
+        for index, axis in enumerate(axes):
+            if axis.get("name", "").lower() in {"weight", "wght"}:
+                values[index] = 600
+        tagline_font.set_variation_by_axes(values)
+    except (AttributeError, OSError, ValueError):
+        pass
+    tagline = "THE WORLD IS WEIRD. STAY INFORMED."
+    tracking = 5
+    widths = [draw.textlength(char, font=tagline_font) for char in tagline]
+    total_width = sum(widths) + tracking * (len(tagline) - 1)
+    x = (1040 - total_width) / 2
+    y_bounds = draw.textbbox((0, 0), tagline, font=tagline_font)
+    y = 238 - (y_bounds[1] + y_bounds[3]) / 2
+    for char, char_width in zip(tagline, widths):
+        draw.text((round(x), round(y)), char, font=tagline_font, fill="#171717")
+        x += char_width + tracking
+
+    output = BytesIO()
+    image.save(output, format="PNG", optimize=True)
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "image/png"
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 def create_auth_token(conn, user_id, purpose):
     token = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
