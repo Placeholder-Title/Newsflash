@@ -3155,39 +3155,36 @@ button:active,
 }
 
 
-/* Consistent readable text panels for every illustrated cosmetic nameplate.
-   Keep the chosen pattern visible around the panels, while text stays legible. */
+/* Tone-on-tone text panels: use each cosmetic's own palette instead of
+   imposing a generic dark overlay on every nameplate. */
 .leader-row[style*="--row-bg"] .leader-details,
 .leader-row[style*="--row-bg"] .leader-xp {
     position: relative;
     z-index: 1;
     padding: 5px 9px;
-    border: 1.5px solid rgba(255, 250, 240, .78);
+    border: 1.5px solid color-mix(in srgb, var(--row-fg) 38%, transparent);
     border-radius: 7px;
-    background: rgba(18, 35, 51, .88);
-    color: #fffaf0;
-    box-shadow: 2px 2px 0 rgba(12, 25, 38, .48);
+    background: color-mix(in srgb, var(--row-bg) 88%, white 12%);
+    color: var(--row-fg);
+    box-shadow: 2px 2px 0 color-mix(in srgb, var(--row-fg) 35%, transparent);
 }
 .leader-row[style*="--row-bg"] .leader-details {
     gap: 3px;
 }
 .leader-row[style*="--row-bg"] .leader-name .cosmetic-username {
-    color: #fffaf0 !important;
-    -webkit-text-stroke: .8px #122333;
-    text-shadow: 1px 1px 0 #122333;
-}
-.leader-row[style*="--row-bg"] .leader-level {
-    color: #fff2b8 !important;
+    color: var(--row-fg) !important;
     -webkit-text-stroke: 0;
     text-shadow: none;
-    letter-spacing: .35px;
+}
+.leader-row[style*="--row-bg"] .leader-level,
+.leader-row[style*="--row-bg"] .leader-xp small {
+    color: var(--row-fg) !important;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+    letter-spacing: .25px;
 }
 .leader-row[style*="--row-bg"] .leader-xp {
     min-width: 54px;
     align-items: center;
     padding: 7px 9px;
-}
-.leader-row[style*="--row-bg"] .leader-xp small {
-    color: #fff2b8;
-    text-shadow: none;
 }
