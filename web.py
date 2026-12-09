@@ -882,9 +882,10 @@ def build_daily_missions(conn, visitor_id, period):
     eligible = sorted(key for key, amount in categories.items() if amount >= 2)
     rng = random.Random(edition_id * 7919 + 20261209)
     focus = rng.choice(eligible) if eligible else None
+    variety_target = min(3, len(categories))
     selected = [
         {"key":"mission_read_3", "label":"Morning Briefing", "description":"Read 3 articles", "kind":"read", "target":3, "reward":25, "unit":"articles"},
-        {"key":"mission_variety_3", "label":"Variety Pack", "description":"Read articles from 3 different categories", "kind":"variety", "target":3, "reward":30, "unit":"categories"},
+        {"key":"mission_variety_3", "label":"Variety Pack", "description":"Read articles from " + str(variety_target) + " different categories", "kind":"variety", "target":max(1, variety_target), "reward":30, "unit":"categories"},
         {"key":"mission_quiz_1", "label":"Fact Checker", "description":"Complete an article quiz", "kind":"quiz", "target":1, "reward":25, "unit":"quizzes"}
     ]
     wildcard = [
