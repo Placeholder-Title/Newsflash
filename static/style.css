@@ -97,6 +97,7 @@ body {
     .background-dots::before {
         animation: none !important;
     }
+}
 
 /* ========================================
    HEADER
