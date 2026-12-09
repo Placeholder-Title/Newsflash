@@ -31,6 +31,8 @@ ARTICLES_PER_EDITION = 25
 # Small batches keep structured responses comfortably below the output limit.
 SCORING_BATCH_SIZE = 5
 MAX_SCORING_PER_CYCLE = 150
+# Persistent per-India-calendar-day cap across worker cycles and restarts.
+MAX_DAILY_SCORING_ARTICLES = max(0, int(os.environ.get("MAX_DAILY_SCORING_ARTICLES", "150")))
 SELECTION_POOL_SIZE = 150
 SCORING_RETRY_BASE_MINUTES = 10
 SCORING_RETRY_MAX_MINUTES = 240
@@ -175,6 +177,15 @@ def initialise_database(conn: sqlite3.Connection) -> None:
 
         CREATE INDEX IF NOT EXISTS idx_edition_articles_article
             ON edition_articles(article_id);
+
+        CREATE TABLE IF NOT EXISTS ai_scoring_daily_usage (
+            usage_date TEXT PRIMARY KEY,
+            articles_attempted INTEGER NOT NULL DEFAULT 0,
+            input_tokens INTEGER NOT NULL DEFAULT 0,
+            output_tokens INTEGER NOT NULL DEFAULT 0,
+            cached_input_tokens INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL
+        );
     """)
 
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(articles)")}
@@ -322,6 +333,7 @@ def call_json(
     schema: dict,
     schema_name: str,
     max_output_tokens: int = 3000,
+    usage_callback=None,
 ) -> dict:
     """Request schema-constrained JSON and reject incomplete responses."""
     response = client.responses.create(
@@ -335,6 +347,12 @@ def call_json(
         }},
         max_output_tokens=max_output_tokens,
     )
+    if usage_callback is not None:
+        try:
+            usage_callback(getattr(response, "usage", None))
+        except Exception:
+            # Usage logging must never turn a successful API response into a retry.
+            logging.exception("Could not persist OpenAI token usage")
     if response.status != "completed":
         details = getattr(response, "incomplete_details", None)
         raise RuntimeError(
@@ -346,15 +364,92 @@ def call_json(
     return extract_json(output_text)
 
 
+def daily_scoring_usage(conn: sqlite3.Connection, usage_date: str) -> dict:
+    row = conn.execute(
+        """SELECT articles_attempted, input_tokens, output_tokens, cached_input_tokens
+           FROM ai_scoring_daily_usage WHERE usage_date = ?""",
+        (usage_date,),
+    ).fetchone()
+    if not row:
+        return {
+            "articles_attempted": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cached_input_tokens": 0,
+        }
+    return dict(row)
+
+
+def reserve_daily_scoring_budget(
+    conn: sqlite3.Connection, usage_date: str, requested_articles: int
+) -> int:
+    """Atomically reserve article slots; failed API attempts still consume the budget."""
+    if requested_articles <= 0 or MAX_DAILY_SCORING_ARTICLES <= 0:
+        return 0
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT articles_attempted FROM ai_scoring_daily_usage WHERE usage_date = ?",
+            (usage_date,),
+        ).fetchone()
+        attempted = int(row["articles_attempted"]) if row else 0
+        reserved = min(requested_articles, max(0, MAX_DAILY_SCORING_ARTICLES - attempted))
+        if reserved:
+            conn.execute("""
+                INSERT INTO ai_scoring_daily_usage
+                    (usage_date, articles_attempted, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(usage_date) DO UPDATE SET
+                    articles_attempted = articles_attempted + excluded.articles_attempted,
+                    updated_at = excluded.updated_at
+            """, (usage_date, reserved, iso_utc()))
+        conn.commit()
+        return reserved
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def record_scoring_usage(conn: sqlite3.Connection, usage_date: str, usage) -> None:
+    if usage is None:
+        return
+    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
+    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
+    input_details = getattr(usage, "input_tokens_details", None)
+    cached_tokens = int(getattr(input_details, "cached_tokens", 0) or 0)
+    with conn:
+        conn.execute("""
+            UPDATE ai_scoring_daily_usage
+            SET input_tokens = input_tokens + ?,
+                output_tokens = output_tokens + ?,
+                cached_input_tokens = cached_input_tokens + ?,
+                updated_at = ?
+            WHERE usage_date = ?
+        """, (input_tokens, output_tokens, cached_tokens, iso_utc(), usage_date))
+
+
 def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE) -> int:
-    # Hard daily AI cutoff: once today's 25-article edition exists, do not
-    # make any more scoring calls until the next edition date (Asia/Kolkata).
+    # Stop scoring after publication and enforce a persistent daily cap before publication.
     edition_date = datetime.now(TIMEZONE).date().isoformat()
     if edition_exists(conn, edition_date):
         logging.info(
             "Edition %s is already published; skipping all AI scoring until tomorrow.",
             edition_date,
         )
+        return 0
+
+    usage_before = daily_scoring_usage(conn, edition_date)
+    remaining = max(
+        0, MAX_DAILY_SCORING_ARTICLES - usage_before["articles_attempted"]
+    )
+    effective_limit = min(max(0, limit), remaining)
+    logging.info(
+        "Daily AI scoring budget | date=%s | used=%d/%d articles | remaining=%d",
+        edition_date, usage_before["articles_attempted"],
+        MAX_DAILY_SCORING_ARTICLES, remaining,
+    )
+    if effective_limit <= 0:
+        logging.info("Daily AI scoring budget exhausted; RSS ingestion will continue without scoring.")
         return 0
 
     now = iso_utc()
@@ -371,7 +466,7 @@ def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_P
         GROUP BY a.id
         ORDER BY a.first_seen_at DESC
         LIMIT ?
-    """, (iso_utc(now_utc() - timedelta(hours=36)), now, limit)).fetchall()
+    """, (iso_utc(now_utc() - timedelta(hours=36)), now, effective_limit)).fetchall()
 
     if not rows:
         logging.info("No unscored articles are currently eligible for scoring.")
@@ -381,6 +476,12 @@ def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_P
     scored = 0
     for start in range(0, len(rows), SCORING_BATCH_SIZE):
         batch = rows[start:start + SCORING_BATCH_SIZE]
+        reserved = reserve_daily_scoring_budget(conn, edition_date, len(batch))
+        if reserved <= 0:
+            logging.info("Daily AI scoring budget exhausted while processing batches.")
+            break
+        # Another worker could have reserved the remaining slots between selection and here.
+        batch = batch[:reserved]
         payload = [{
             "id": row["id"],
             "title": row["title"],
@@ -428,6 +529,7 @@ Articles:
                 schema=ARTICLE_SCORE_SCHEMA,
                 schema_name="newsflash_article_scores",
                 max_output_tokens=2500,
+                usage_callback=lambda usage: record_scoring_usage(conn, edition_date, usage),
             )
             items = result.get("articles")
             if not isinstance(items, list) or len(items) != len(batch):
@@ -479,7 +581,7 @@ Articles:
             logging.info("AI scored %d/%d articles in batch", len(batch), len(batch))
 
         except Exception:
-            logging.exception("AI scoring batch failed; applying retry backoff")
+            logging.exception("AI scoring batch failed; reserved article slots remain consumed")
             failed_at = now_utc()
             with conn:
                 for row in batch:
@@ -495,8 +597,17 @@ Articles:
                         UPDATE articles SET ai_score_attempts=?, ai_score_retry_after=?
                         WHERE id=? AND ai_scored_at IS NULL
                     """, (attempts, iso_utc(failed_at + timedelta(minutes=delay)), row["id"]))
-    return scored
 
+    usage_after = daily_scoring_usage(conn, edition_date)
+    logging.info(
+        "AI scoring daily totals | scored_this_cycle=%d | attempted_today=%d/%d "
+        "| remaining=%d | input_tokens=%d | cached_input_tokens=%d | output_tokens=%d",
+        scored, usage_after["articles_attempted"], MAX_DAILY_SCORING_ARTICLES,
+        max(0, MAX_DAILY_SCORING_ARTICLES - usage_after["articles_attempted"]),
+        usage_after["input_tokens"], usage_after["cached_input_tokens"],
+        usage_after["output_tokens"],
+    )
+    return scored
 
 
 def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.Row]:
