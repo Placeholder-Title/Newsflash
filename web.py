@@ -1219,6 +1219,13 @@ def initialise_tracking_database():
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS streak_milestone_emails (
+                visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id) ON DELETE CASCADE,
+                milestone_days INTEGER NOT NULL,
+                sent_at TEXT NOT NULL,
+                PRIMARY KEY (visitor_id, milestone_days)
+            );
             CREATE INDEX IF NOT EXISTS idx_account_tokens_user_purpose
                 ON account_tokens(user_id, purpose);
 
@@ -1683,11 +1690,21 @@ def send_test_streak_email():
         flash("Verify your account email before sending a test.", "error")
         return redirect(url_for("profile"))
     try:
+        day_counts = get_daily_read_counts(conn, user_context["id"] and user_context.get("visitor_id") or "")
+        current_streak = 0
+        if user_context.get("primary_visitor_id"):
+            day_counts = get_daily_read_counts(conn, user_context["primary_visitor_id"])
+            current_streak = calculate_reading_streaks(day_counts, datetime.now(IST).date())["current_streak"]
+        else:
+            current_streak = calculate_reading_streaks(
+                get_daily_read_counts(conn, g.visitor_id), datetime.now(IST).date()
+            )["current_streak"]
+        articles_read_today = day_counts.get(datetime.now(IST).date().isoformat(), 0)
         config, html = build_streak_email(
             email_type,
             user["username"],
-            current_streak=7,
-            articles_remaining=1,
+            current_streak=current_streak,
+            articles_remaining=max(1, 3 - articles_read_today),
         )
     except ValueError:
         abort(400)
@@ -2679,6 +2696,39 @@ def outbound(article_id):
                     (visitor_id, XP_PER_ARTICLE, str(article_id), now))
                 evaluate_achievements(conn, visitor_id)
                 xp_awarded = True
+
+                # Celebrate each 7-day milestone once, when today's third unique
+                # story completes the qualifying day. Only verified accounts receive it.
+                today_ist = datetime.now(IST).date()
+                day_counts = get_daily_read_counts(conn, visitor_id)
+                streak = calculate_reading_streaks(day_counts, today_ist)["current_streak"]
+                if day_counts.get(today_ist.isoformat(), 0) == 3 and streak > 0 and streak % 7 == 0:
+                    recipient = conn.execute(
+                        "SELECT email, username FROM users WHERE primary_visitor_id = ? AND email_verified_at IS NOT NULL",
+                        (visitor_id,),
+                    ).fetchone()
+                    if recipient:
+                        milestone_cursor = conn.execute(
+                            """INSERT OR IGNORE INTO streak_milestone_emails
+                               (visitor_id, milestone_days, sent_at) VALUES (?, ?, ?)""",
+                            (visitor_id, streak, now),
+                        )
+                        if milestone_cursor.rowcount == 1:
+                            try:
+                                config, html = build_streak_email(
+                                    "milestone", recipient["username"], current_streak=streak
+                                )
+                                if not send_account_email(recipient["email"], config["subject"], html):
+                                    conn.execute(
+                                        "DELETE FROM streak_milestone_emails WHERE visitor_id = ? AND milestone_days = ?",
+                                        (visitor_id, streak),
+                                    )
+                            except Exception:
+                                conn.execute(
+                                    "DELETE FROM streak_milestone_emails WHERE visitor_id = ? AND milestone_days = ?",
+                                    (visitor_id, streak),
+                                )
+                                app.logger.exception("Could not send %s-day streak milestone email", streak)
 
         destination = article["url"]
 
