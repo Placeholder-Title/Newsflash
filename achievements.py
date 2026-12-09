@@ -139,7 +139,7 @@ ACHIEVEMENTS = [
 ]
 
 assert len(ACHIEVEMENTS) == 101, f"Expected 101 achievements, got {len(ACHIEVEMENTS)}"
-assert len({item["id"] for item in ACHIEVEMENTS}) == 100, "Achievement IDs must be unique"
+assert len({item["id"] for item in ACHIEVEMENTS}) == 101, "Achievement IDs must be unique"
 assert all(isinstance(item.get("xp"), int) and item["xp"] >= 0 for item in ACHIEVEMENTS)
 
 
