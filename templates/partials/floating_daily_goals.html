@@ -46,32 +46,4 @@
  if(list)load();
 })();
 </script>
-<script>
-(() => {
-    // Konami Code: ↑ ↑ ↓ ↓ ← → ← → B A
-    const sequence = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
-    let progress = 0;
-
-    document.addEventListener("keydown", event => {
-        if (event.ctrlKey || event.altKey || event.metaKey) return;
-        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-
-        if (key === sequence[progress]) progress += 1;
-        else progress = key === sequence[0] ? 1 : 0;
-
-        if (progress !== sequence.length) return;
-        progress = 0;
-
-        // Open synchronously inside the key event so popup blockers allow the tab.
-        window.open("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "_blank", "noopener,noreferrer");
-
-        const csrf = document.querySelector('input[name="csrf_token"]')?.value
-            || document.querySelector('meta[name="csrf-token"]')?.content
-            || {{ auth_csrf_token()|tojson }};
-        fetch("/api/achievements/konami", {
-            method: "POST",
-            headers: { "X-CSRF-Token": csrf }
-        }).catch(() => {});
-    });
-})();
-</script>
+{% include "partials/konami_code.html" %}
