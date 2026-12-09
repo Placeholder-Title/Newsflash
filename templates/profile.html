@@ -230,6 +230,19 @@
             </div>
             <button type="button" id="debug-xp-reset">Set XP to 0</button>
         </div>
+        <div class="newsflash-debug-email-tests">
+            <strong>Test streak emails</strong>
+            <p>Send sample NEWSFLASH streak emails to your verified account address. These are test messages only.</p>
+            <div class="newsflash-debug-controls">
+                {% for email_type, email_label in [('at_risk', 'STREAK AT RISK'), ('one_away', 'ONE STORY LEFT'), ('milestone', 'STREAK MILESTONE')] %}
+                <form method="post" action="{{ url_for('send_test_streak_email') }}">
+                    <input type="hidden" name="csrf_token" value="{{ debug_csrf_token }}">
+                    <input type="hidden" name="email_type" value="{{ email_type }}">
+                    <button type="submit">{{ email_label }}</button>
+                </form>
+                {% endfor %}
+            </div>
+        </div>
         <p class="newsflash-debug-feedback" id="debug-xp-feedback" role="status" aria-live="polite"></p>
     </section>
     {% endif %}
