@@ -1036,7 +1036,7 @@ def build_streak_email(email_type, username, current_streak=0, articles_remainin
             "eyebrow": "A LITTLE NUDGE FROM THE NEWSROOM",
             "headline": "DON'T LET THE STREAK GO COLD.",
             "message": "You've built a reading streak. Give it a little attention today to keep it going.",
-            "detail": f"You're on a <strong>{current_streak}-day streak</strong>. Read 3 unique stories today to keep it alive.",
+            "detail": f"You're on a <strong>{current_streak}-day streak</strong>. Read {articles_remaining} more unique {'story' if articles_remaining == 1 else 'stories'} today to keep it alive.",
             "button": "OPEN TODAY'S EDITION",
         },
         "one_away": {
