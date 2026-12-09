@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style type="text/css">
+@import url('https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600;700&display=swap');
+h1, .newsflash-display, .newsflash-button { font-family:'Lilita One', Impact, 'Arial Black', sans-serif !important; }
+</style>
 <title>{{ subject|striptags }}</title>
 </head>
 <body style="margin:0;padding:24px 12px;background-color:#f7f0df;background-image:radial-gradient(#d9cdb5 0.8px,transparent 0.8px);background-size:8px 8px;color:#171717;font-family:'Fredoka','Trebuchet MS',Arial,sans-serif;">
@@ -15,7 +19,7 @@
 </td></tr>
 <tr><td style="padding:22px 28px 28px;">
 <div style="display:inline-block;background:#f5d5dc;border:2px solid #171717;padding:6px 11px;font-size:11px;font-weight:700;letter-spacing:1.2px;transform:rotate(-1deg);">{{ eyebrow }}</div>
-<h1 style="margin:20px 0 12px;font-family:'Lilita One',Impact,'Arial Black',sans-serif;font-size:clamp(38px,9vw,58px);line-height:.98;letter-spacing:.2px;">{{ headline|safe }}</h1>
+<h1 style="margin:20px 0 12px;font-family:'Lilita One',Impact,'Arial Black',sans-serif;font-size:52px;line-height:.98;letter-spacing:.2px;">{{ headline|safe }}</h1>
 <p style="margin:0 0 14px;font-size:17px;line-height:1.55;">Hey {{ username|e }}!</p>
 <p style="margin:0 0 18px;font-size:16px;line-height:1.65;">{{ message }}</p>
 <div style="margin:22px 0;padding:16px 18px;background:#dcebdc;border:2px solid #171717;box-shadow:4px 4px 0 #171717;font-size:15px;line-height:1.6;">{{ detail|safe }}</div>
