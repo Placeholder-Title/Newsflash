@@ -6,6 +6,8 @@ import hashlib
 import json
 from email.utils import parsedate_to_datetime
 import requests
+import trafilatura
+import random
 from openai import OpenAI
 from achievements import ACHIEVEMENTS
 
@@ -1127,7 +1129,8 @@ def initialise_tracking_database():
             CREATE TABLE IF NOT EXISTS article_quizzes (
                 article_id INTEGER PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE,
                 quiz_json TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                quiz_version INTEGER NOT NULL DEFAULT 1
             );
 
             CREATE TABLE IF NOT EXISTS quiz_generation_usage (
@@ -2201,7 +2204,7 @@ def article_quiz(article_id):
         return {"error": "Sign in to take quizzes."}, 401
     with get_db() as conn:
         article = conn.execute(
-            """SELECT id, title, summary, ai_summary, ai_why_important
+            """SELECT id, title, url, summary, ai_summary, ai_why_important
                FROM articles WHERE id = ?""",
             (article_id,),
         ).fetchone()
@@ -2209,7 +2212,7 @@ def article_quiz(article_id):
             abort(404)
 
         cached = conn.execute(
-            "SELECT quiz_json FROM article_quizzes WHERE article_id = ?",
+            "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = 2",
             (article_id,),
         ).fetchone()
 
@@ -2319,19 +2322,54 @@ def article_quiz(article_id):
                 "required": ["questions"],
                 "additionalProperties": False
             }
-            source_text = (
-                f"Headline: {article['title']}\n"
-                f"Article summary: {article['ai_summary'] or article['summary'] or ''}\n"
-                f"Why it matters: {article['ai_why_important'] or ''}"
-            )
             try:
+                page = requests.get(
+                    article["url"],
+                    headers={"User-Agent": "NEWSFLASH/1.0 (article comprehension quiz)"},
+                    timeout=(5, 12),
+                    allow_redirects=True,
+                )
+                page.raise_for_status()
+                article_text = trafilatura.extract(
+                    page.text,
+                    include_comments=False,
+                    include_tables=False,
+                    favor_precision=True,
+                )
+                if not article_text or len(article_text.strip()) < 900:
+                    raise RuntimeError("The publisher did not provide enough readable article text.")
+
+                # Keep enough of the actual story for detail-based questions without
+                # sending an unnecessarily large page to the model.
+                source_text = article_text.strip()[:12000]
                 response = client.responses.create(
                     model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
                     input=(
-                        "Create exactly three clear multiple-choice comprehension questions "
-                        "based only on the supplied article information. Give four plausible "
-                        "options per question and one unambiguously correct answer. Do not invent "
-                        "facts. Explanations must be brief.\n\n" + source_text
+                        "You are writing a challenging reading-comprehension quiz for NEWSFLASH. "
+                        "The reader must have read the article carefully to answer. Create exactly "
+                        "three multiple-choice questions, each testing a different concrete detail "
+                        "or relationship stated in the article.\n\n"
+                        "STRICT RULES:\n"
+                        "- Use the article body as the sole factual source. The headline is context "
+                        "only: no answer may be guessed from the headline, general knowledge, or "
+                        "the AI summary.\n"
+                        "- Ask about specific reported evidence: a named person or organisation's "
+                        "role, a particular number or comparison, a sequence of events, a stated "
+                        "reason, a method, a location, or a qualification in the reporting.\n"
+                        "- Avoid generic questions like 'what is the main topic?' or anything "
+                        "answerable from the headline alone.\n"
+                        "- Make all four options plausible and similar in length, specificity, "
+                        "grammar and level of detail. Keep the correct option concise; never make "
+                        "it conspicuously longer or more qualified than the distractors.\n"
+                        "- Distractors should be believable but contradicted by, or not supported "
+                        "by, the article. Do not invent obscure facts.\n"
+                        "- Spread correct answers across different option positions.\n"
+                        "- Explanations must point to the relevant detail in the article, not "
+                        "repeat the question.\n"
+                        "- If the article does not contain enough distinct concrete details for "
+                        "three fair questions, create the best three available without guessing.\n\n"
+                        f"Headline (context only): {article['title']}\n\n"
+                        f"FULL ARTICLE TEXT:\n{source_text}"
                     ),
                     text={"format": {
                         "type": "json_schema",
@@ -2344,15 +2382,24 @@ def article_quiz(article_id):
                 if response.status != "completed" or not response.output_text:
                     raise RuntimeError("Quiz generation did not return a completed response.")
                 quiz = json.loads(response.output_text)
+                # Randomise option order after generation so answer length/position
+                # cannot become a reliable shortcut for players.
+                for question in quiz["questions"]:
+                    correct_option = question["options"][int(question["answer"])]
+                    options = list(question["options"])
+                    random.shuffle(options)
+                    question["options"] = options
+                    question["answer"] = options.index(correct_option)
                 conn.execute(
-                    "INSERT OR IGNORE INTO article_quizzes (article_id, quiz_json, created_at) VALUES (?, ?, ?)",
+                    """INSERT INTO article_quizzes
+                       (article_id, quiz_json, created_at, quiz_version)
+                       VALUES (?, ?, ?, 2)
+                       ON CONFLICT(article_id) DO UPDATE SET
+                           quiz_json=excluded.quiz_json,
+                           created_at=excluded.created_at,
+                           quiz_version=2""",
                     (article_id, json.dumps(quiz), datetime.now(timezone.utc).isoformat()),
                 )
-                cached = conn.execute(
-                    "SELECT quiz_json FROM article_quizzes WHERE article_id = ?",
-                    (article_id,),
-                ).fetchone()
-                quiz = json.loads(cached["quiz_json"])
             except Exception:
                 app.logger.exception("Could not generate article quiz for %s", article_id)
                 return {"error": "We couldn't make this quiz right now. Please try again later."}, 503
