@@ -2638,7 +2638,7 @@ def article_quiz(article_id):
                 "SELECT count FROM quiz_generation_usage WHERE visitor_id=? AND usage_date=?",
                 (g.visitor_id, today_ist),
             ).fetchone()
-            if usage and usage["count"] >= 10:
+            if usage and usage["count"] >= 15:
                 return {"error": "You've reached today's quiz-generation limit. Try again tomorrow."}, 429
             conn.execute(
                 """INSERT INTO quiz_generation_usage (visitor_id, usage_date, count)
