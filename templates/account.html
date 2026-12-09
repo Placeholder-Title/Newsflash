@@ -27,8 +27,6 @@
         </svg>
     </a>
 
-    <a href="/impact" class="nav-button" aria-label="Impact" title="Impact"><svg class="impact-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20V14h3v6M10.5 20V10h3v10M15.5 20V6h3v14m-13-8.5 5-4 3 2 6-6M16 3.5h3.5V7"/></svg></a>
-
     <a href="/customise" class="nav-button customise-nav-button" aria-label="Customise" title="Customise">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="5"/></svg>
     </a>
@@ -57,18 +55,6 @@
         <h2>{{ authenticated_user.username }}</h2>
         <p class="account-email">{{ authenticated_user.email }}</p>
         <p>Your reading progress is synced to this account. Sign in on another device to pick up where you left off.</p>
-        <div class="account-divider"></div>
-        <h3 class="username-change-title">Test NEWSFLASH emails</h3>
-        <p>Send yourself sample streak emails. These are test messages only; automatic reminders are not enabled.</p>
-        <div class="account-form">
-          {% for email_type, email_label in [('at_risk', 'STREAK AT RISK'), ('one_away', 'ONE STORY LEFT'), ('milestone', 'STREAK MILESTONE')] %}
-          <form method="post" action="{{ url_for('send_test_streak_email') }}">
-            <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
-            <input type="hidden" name="email_type" value="{{ email_type }}">
-            <button class="account-submit secondary" type="submit">SEND: {{ email_label }}</button>
-          </form>
-          {% endfor %}
-        </div>
         <div class="account-divider"></div>
         <h3 class="username-change-title">Change your username</h3>
         <p>Fancy a different name? You can change it once every 30 days. Your old username becomes available for someone else to use.</p>
