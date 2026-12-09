@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<title>{{ subject|striptags }}</title>
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#f7f0df;background-image:radial-gradient(#d9cdb5 0.8px,transparent 0.8px);background-size:8px 8px;color:#171717;font-family:'Fredoka','Trebuchet MS',Arial,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#fffaf0;border:3px solid #171717;box-shadow:7px 7px 0 #171717;">
+<tr><td style="padding:22px 24px 12px;text-align:center;">
+<div style="display:inline-block;padding:8px 22px;background:#ff9b45;border:2px solid #171717;border-radius:30px;font-family:'Lilita One',Impact,sans-serif;font-size:27px;letter-spacing:1px;">NEWSFLASH</div>
+<div style="margin-top:12px;font-size:11px;font-weight:700;letter-spacing:2px;">THE WORLD IS WEIRD. STAY INFORMED.</div>
+</td></tr>
+<tr><td style="padding:22px 28px 28px;">
+<div style="display:inline-block;background:#f5d5dc;border:2px solid #171717;padding:6px 11px;font-size:11px;font-weight:700;letter-spacing:1.2px;transform:rotate(-1deg);">{{ eyebrow }}</div>
+<h1 style="margin:20px 0 12px;font-family:'Lilita One',Impact,'Arial Black',sans-serif;font-size:clamp(38px,9vw,58px);line-height:.98;letter-spacing:.2px;">{{ headline|safe }}</h1>
+<p style="margin:0 0 14px;font-size:17px;line-height:1.55;">Hey {{ username|e }}!</p>
+<p style="margin:0 0 18px;font-size:16px;line-height:1.65;">{{ message }}</p>
+<div style="margin:22px 0;padding:16px 18px;background:#dcebdc;border:2px solid #171717;box-shadow:4px 4px 0 #171717;font-size:15px;line-height:1.6;">{{ detail|safe }}</div>
+<div style="text-align:center;margin:28px 0 18px;"><a href="{{ url_for('home', _external=True) }}" style="display:inline-block;padding:13px 22px;background:#ff9b45;border:2px solid #171717;box-shadow:4px 4px 0 #171717;color:#171717;text-decoration:none;font-family:'Lilita One',Impact,sans-serif;font-size:17px;letter-spacing:.5px;">{{ button }}</a></div>
+<p style="margin:28px 0 0;text-align:center;font-size:12px;line-height:1.6;color:#665f55;">A little nudge from NEWSFLASH. You're receiving this sample because you requested a test email.</p>
+</td></tr>
+<tr><td style="padding:14px 20px;background:#171717;color:#fffaf0;text-align:center;font-size:11px;letter-spacing:1px;">LESS SCROLLING. MORE KNOWING.</td></tr>
+</table>
+</td></tr></table>
+</body></html>
