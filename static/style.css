@@ -3087,3 +3087,17 @@ button:active,
 .floating-goal-description{margin-top:4px;color:#5f574b;font:12px/1.4 "Fredoka",sans-serif}
 .floating-goal.is-complete{background:#e5f0df}
 .floating-goal-claimed{margin-top:7px;color:#347344;font:700 12px "Fredoka",sans-serif}
+
+
+/* Five rotating mission cards: keep each mission's own NEWSFLASH pastel,
+   including after completion, instead of turning every completed card green. */
+.floating-goal:nth-child(5n + 1),
+.floating-goal:nth-child(5n + 1).is-complete { background: var(--yellow, #f8e4a8); }
+.floating-goal:nth-child(5n + 2),
+.floating-goal:nth-child(5n + 2).is-complete { background: var(--mint, #cce8ce); }
+.floating-goal:nth-child(5n + 3),
+.floating-goal:nth-child(5n + 3).is-complete { background: var(--blue, #c9e2fa); }
+.floating-goal:nth-child(5n + 4),
+.floating-goal:nth-child(5n + 4).is-complete { background: var(--pink, #f5cbd5); }
+.floating-goal:nth-child(5n),
+.floating-goal:nth-child(5n).is-complete { background: #ded6f5; }
