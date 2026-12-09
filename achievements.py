@@ -73,7 +73,7 @@ ACHIEVEMENTS = [
     _a("the-perfectionists-nightmare", 20, "The Perfectionist's Nightmare", "Secret", "Complete an article quiz and score zero.", "circle-x", "zero_quiz", 1, secret=True, hint="Not every answer has to be right to teach you something."),
     _a("against-the-clock", 30, "Against the Clock", "Secret", "Read an article within 5 minutes of its publication.", "clock", "breaking_read", 1, secret=True, hint="Be there before the ink is dry."),
     _a("the-completionist", 100, "The Completionist", "Secret", "Unlock 45 other achievements.", "sparkles", "unlocked_others", 45, secret=True, hint="A collection is never complete until it is almost complete."),
-    _a("the-final-piece", 150, "The Final Piece", "Secret", "Unlock all 99 other achievements.", "crown", "unlocked_others", 99, secret=True, hint="One sticker remains. Find every other one first."),
+    _a("the-final-piece", 150, "The Final Piece", "Secret", "Unlock all 100 other achievements.", "crown", "unlocked_others", 100, secret=True, hint="One sticker remains. Find every other one first."),
 
     # 51–65: Deeper exploration. Where article-level subject/country metadata is
     # unavailable, these use the site's actual category and publication-source data.
@@ -135,9 +135,10 @@ ACHIEVEMENTS = [
     _a("the-grand-scholar", 150, "The Grand Scholar", "Quizzes", "Complete 500 article quizzes.", "graduation-cap", "quizzes", 500),
     _a("the-collectors-collector", 150, "The Collector's Collector", "Secret", "Unlock 90 other achievements.", "package-check", "unlocked_others", 90, secret=True, hint="A truly extraordinary collection is almost complete."),
     _a("newsflash-legend", 1000, "NEWSFLASH Legend", "Reading", "Read 10,000 unique articles.", "crown", "articles", 10000),
+    _a("rollin-around", 25, "Rollin' around", "Secret", "Enter the Konami Code. You know what you did.", "music-2", "konami_code", 1, secret=True, hint="Never gonna give you up. Never gonna let you down."),
 ]
 
-assert len(ACHIEVEMENTS) == 100, f"Expected 100 achievements, got {len(ACHIEVEMENTS)}"
+assert len(ACHIEVEMENTS) == 101, f"Expected 101 achievements, got {len(ACHIEVEMENTS)}"
 assert len({item["id"] for item in ACHIEVEMENTS}) == 100, "Achievement IDs must be unique"
 assert all(isinstance(item.get("xp"), int) and item["xp"] >= 0 for item in ACHIEVEMENTS)
 
