@@ -3164,7 +3164,7 @@ button:active,
     padding: 5px 9px;
     border: 1.5px solid color-mix(in srgb, var(--row-fg) 38%, transparent);
     border-radius: 7px;
-    background: color-mix(in srgb, var(--row-bg) 88%, white 12%);
+    background: color-mix(in srgb, var(--row-bg) 62%, transparent);
     color: var(--row-fg);
     box-shadow: 2px 2px 0 color-mix(in srgb, var(--row-fg) 35%, transparent);
 }
