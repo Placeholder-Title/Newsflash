@@ -1666,21 +1666,22 @@ def account():
     return redirect(url_for("account"))
 
 
-@app.post("/account/test-streak-email")
+@app.post("/profile/test-streak-email")
 def send_test_streak_email():
-    if not g.authenticated_user:
-        abort(401)
+    user_context = getattr(g, "authenticated_user", None)
+    if not user_context or (user_context.get("username") or "").casefold() != "shloke":
+        abort(404)
     if not valid_auth_csrf():
         abort(400)
     email_type = request.form.get("email_type", "at_risk")
     with get_db() as conn:
         user = conn.execute(
             "SELECT email, username, email_verified_at FROM users WHERE id = ?",
-            (g.authenticated_user["id"],),
+            (user_context["id"],),
         ).fetchone()
     if not user or not user["email_verified_at"]:
         flash("Verify your account email before sending a test.", "error")
-        return redirect(url_for("account"))
+        return redirect(url_for("profile"))
     try:
         config, html = build_streak_email(
             email_type,
@@ -1694,7 +1695,7 @@ def send_test_streak_email():
         flash(f"Test email sent to {user['email']}. Check your inbox.", "success")
     else:
         flash("The test email could not be sent. Check the Resend configuration in Railway.", "error")
-    return redirect(url_for("account"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/verify-email/<token>")
