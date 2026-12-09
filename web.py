@@ -2938,26 +2938,26 @@ def outbound(article_id):
                 # story completes the qualifying day. Only verified accounts receive it.
                 if recipient and today_count == 3 and streak > 0 and streak % 7 == 0:
                     milestone_cursor = conn.execute(
-                            """INSERT OR IGNORE INTO streak_milestone_emails
-                               (visitor_id, milestone_days, sent_at) VALUES (?, ?, ?)""",
-                            (visitor_id, streak, now),
-                        )
-                        if milestone_cursor.rowcount == 1:
-                            try:
-                                config, html = build_streak_email(
-                                    "milestone", recipient["username"], current_streak=streak
-                                )
-                                if not send_account_email(recipient["email"], config["subject"], html):
-                                    conn.execute(
-                                        "DELETE FROM streak_milestone_emails WHERE visitor_id = ? AND milestone_days = ?",
-                                        (visitor_id, streak),
-                                    )
-                            except Exception:
+                        """INSERT OR IGNORE INTO streak_milestone_emails
+                           (visitor_id, milestone_days, sent_at) VALUES (?, ?, ?)""",
+                        (visitor_id, streak, now),
+                    )
+                    if milestone_cursor.rowcount == 1:
+                        try:
+                            config, html = build_streak_email(
+                                "milestone", recipient["username"], current_streak=streak
+                            )
+                            if not send_account_email(recipient["email"], config["subject"], html):
                                 conn.execute(
                                     "DELETE FROM streak_milestone_emails WHERE visitor_id = ? AND milestone_days = ?",
                                     (visitor_id, streak),
                                 )
-                                app.logger.exception("Could not send %s-day streak milestone email", streak)
+                        except Exception:
+                            conn.execute(
+                                "DELETE FROM streak_milestone_emails WHERE visitor_id = ? AND milestone_days = ?",
+                                (visitor_id, streak),
+                            )
+                            app.logger.exception("Could not send %s-day streak milestone email", streak)
 
         destination = article["url"]
 
