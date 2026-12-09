@@ -866,6 +866,58 @@ def get_edition_quiz_count(conn, visitor_id, edition_period):
     ).fetchone()[0]
 
 
+def build_daily_missions(conn, visitor_id, period):
+    """Build five edition-stable missions from current-edition reads and quiz attempts."""
+    if not period["key"].startswith("edition:"):
+        return []
+    edition_id = int(period["key"].split(":")[1])
+    aliases = {"art & culture":"art_culture", "art and culture":"art_culture", "foreign affairs":"foreign_affairs", "world":"foreign_affairs"}
+    display = {"art_culture":"Art & Culture", "foreign_affairs":"World", "india":"India", "science":"Science", "technology":"Technology", "business":"Business", "health":"Health", "nature":"Nature", "oddities":"Oddities", "general":"General"}
+    rows = conn.execute("SELECT LOWER(TRIM(COALESCE(a.ai_category,''))) AS category, COUNT(*) AS amount FROM edition_articles ea JOIN articles a ON a.id=ea.article_id WHERE ea.edition_id=? GROUP BY category", (edition_id,)).fetchall()
+    categories = {}
+    for row in rows:
+        raw = row["category"]
+        key = aliases.get(raw, raw.replace(" ", "_").replace("&", "and"))
+        if key and raw: categories[key] = categories.get(key, 0) + int(row["amount"])
+    eligible = sorted(key for key, amount in categories.items() if amount >= 2)
+    rng = random.Random(edition_id * 7919 + 20261209)
+    focus = rng.choice(eligible) if eligible else None
+    selected = [
+        {"key":"mission_read_3", "label":"Morning Briefing", "description":"Read 3 articles", "kind":"read", "target":3, "reward":25, "unit":"articles"},
+        {"key":"mission_variety_3", "label":"Variety Pack", "description":"Read articles from 3 different categories", "kind":"variety", "target":3, "reward":30, "unit":"categories"},
+        {"key":"mission_quiz_1", "label":"Fact Checker", "description":"Complete an article quiz", "kind":"quiz", "target":1, "reward":25, "unit":"quizzes"}
+    ]
+    wildcard = [
+        {"key":"mission_read_5", "label":"News Junkie", "description":"Read 5 articles", "kind":"read", "target":5, "reward":35, "unit":"articles"},
+        {"key":"mission_quiz_2", "label":"Quiz Whiz", "description":"Complete 2 article quizzes", "kind":"quiz", "target":2, "reward":35, "unit":"quizzes"}
+    ]
+    if focus:
+        name = display.get(focus, focus.replace("_", " ").title())
+        wildcard.append({"key":"mission_category_"+focus, "label":name+" Special", "description":"Read 2 "+name+" articles", "kind":"category", "category":focus, "target":2, "reward":30, "unit":"articles"})
+    rng.shuffle(wildcard)
+    selected.extend(wildcard[:2])
+    read_rows = conn.execute("SELECT a.ai_category FROM edition_articles ea JOIN visitor_articles va ON va.article_id=ea.article_id AND va.visitor_id=? JOIN articles a ON a.id=ea.article_id WHERE ea.edition_id=? AND va.first_clicked_at>=?", (visitor_id, edition_id, period["created_at"])).fetchall() if period.get("created_at") else []
+    read_categories, category_reads = set(), {}
+    for row in read_rows:
+        raw = (row["ai_category"] or "").strip().casefold()
+        key = aliases.get(raw, raw.replace(" ", "_").replace("&", "and"))
+        if key:
+            read_categories.add(key)
+            category_reads[key] = category_reads.get(key, 0) + 1
+    read_count = len(read_rows)
+    quiz_count = get_edition_quiz_count(conn, visitor_id, period)
+    claimed_rows = conn.execute("SELECT reference_id FROM xp_transactions WHERE visitor_id=? AND reason='daily_goal' AND reference_id LIKE ?", (visitor_id, period["key"]+":mission_%")).fetchall()
+    claimed = {row["reference_id"] for row in claimed_rows}
+    result = []
+    for goal in selected:
+        if goal["kind"] == "read": progress = read_count
+        elif goal["kind"] == "variety": progress = len(read_categories)
+        elif goal["kind"] == "quiz": progress = quiz_count
+        else: progress = category_reads.get(goal["category"], 0)
+        is_claimed = period["key"]+":"+goal["key"] in claimed
+        result.append({**goal, "progress":min(progress,goal["target"]), "completed":progress>=goal["target"], "claimed":is_claimed, "claimable":progress>=goal["target"] and not is_claimed})
+    return result
+
 def build_daily_stats(conn, visitor_id, requested_month=None):
     """Build edition-based goals plus calendar-based reading history and streaks."""
     now = datetime.now(IST)
@@ -926,8 +978,12 @@ def build_daily_stats(conn, visitor_id, requested_month=None):
         "today": today.isoformat(),
         "edition_key": period_key,
         "edition_date": period["edition_date"],
+    missions = build_daily_missions(conn, visitor_id, period)
+
         "quizzes_completed_today": quizzes_today,
-        "quiz_goals": quiz_goals,
+        "mission_goals": missions,
+        "missions_completed": sum(1 for mission in missions if mission["completed"]),
+        "missions_total": len(missions),
         **get_daily_goal_state(conn, visitor_id, today_count, period_key),
         **calculate_reading_streaks(day_counts, today),
         "calendar": {
@@ -2636,30 +2692,17 @@ def my_daily_stats():
 @app.route("/api/me/daily/claim/<goal_key>", methods=["POST"])
 def claim_daily_goal(goal_key):
     if not g.authenticated_user:
-        return {"error": "Sign in to access daily goals."}, 401
-    """Credit a completed reading or quiz reward exactly once per published edition."""
-    reading_goal = next((item for item in DAILY_GOALS if item["key"] == goal_key), None)
-    quiz_goal = next((item for item in QUIZ_DAILY_GOALS if item["key"] == goal_key), None)
-    goal = reading_goal or quiz_goal
-    if goal is None:
-        return {"error": "Unknown daily goal."}, 404
-
+        return {"error": "Sign in to access daily missions."}, 401
     now = datetime.now(IST)
     with get_db() as conn:
         period = get_current_edition_goal_period(conn)
-        reference_id = f"{period['key']}:{goal_key}"
-        if reading_goal:
-            index = next(i for i, item in enumerate(DAILY_GOALS) if item["key"] == goal_key)
-            threshold = DAILY_GOAL_THRESHOLDS[index]
-            progress = get_edition_read_count(conn, g.visitor_id, period)
-        else:
-            # Use the same edition-scoped aggregation as the profile and popup.
-            daily_state = build_daily_stats(conn, g.visitor_id)
-            progress = int(daily_state.get("quizzes_completed_today", 0))
-            threshold = goal["target"]
-        if progress < threshold:
-            return {"error": "This goal has not been completed yet.", "progress": progress, "required": threshold}, 400
-
+        missions = build_daily_missions(conn, g.visitor_id, period)
+        goal = next((item for item in missions if item["key"] == goal_key), None)
+        if goal is None:
+            return {"error": "That mission is not part of this edition."}, 404
+        if not goal["completed"]:
+            return {"error": "This mission has not been completed yet."}, 400
+        reference_id = period["key"] + ":" + goal_key
         cursor = conn.execute("""INSERT OR IGNORE INTO xp_transactions
             (visitor_id, amount, reason, reference_id, created_at)
             VALUES (?, ?, 'daily_goal', ?, ?)""",
@@ -2668,7 +2711,6 @@ def claim_daily_goal(goal_key):
         total_xp = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM xp_transactions WHERE visitor_id = ?", (g.visitor_id,)).fetchone()[0]
     return {"success": True, "already_claimed": cursor.rowcount == 0, "claimed_goal": goal_key,
             "xp_awarded": goal["reward"] if cursor.rowcount == 1 else 0, "total_xp": total_xp, "daily": payload}
-
 
 # ========================================
 # START SERVER
