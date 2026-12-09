@@ -1,0 +1,25 @@
+name: NEWSFLASH streak reminders
+
+on:
+  schedule:
+    # 7:00 PM India Standard Time (13:30 UTC)
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-at-risk-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send daily at-risk streak emails
+        env:
+          NEWSFLASH_URL: ${{ secrets.NEWSFLASH_PUBLIC_URL }}
+          CRON_SECRET: ${{ secrets.STREAK_EMAIL_CRON_SECRET }}
+        run: |
+          if [ -z "$NEWSFLASH_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set NEWSFLASH_PUBLIC_URL and STREAK_EMAIL_CRON_SECRET in repository Actions secrets."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "$NEWSFLASH_URL/internal/cron/streak-at-risk"
