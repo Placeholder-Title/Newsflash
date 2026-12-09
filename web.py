@@ -1089,14 +1089,17 @@ def streak_email_headline():
     global _STREAK_EMAIL_FONT_BYTES
     if "_STREAK_EMAIL_FONT_BYTES" not in globals() or _STREAK_EMAIL_FONT_BYTES is None:
         font_url = "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf"
-        response = requests.get(font_url, timeout=8)
-        response.raise_for_status()
-        _STREAK_EMAIL_FONT_BYTES = response.content
+        try:
+            response = requests.get(font_url, timeout=8)
+            response.raise_for_status()
+            _STREAK_EMAIL_FONT_BYTES = response.content
+        except requests.RequestException:
+            # Keep the image available if the font host is temporarily unreachable.
+            _STREAK_EMAIL_FONT_BYTES = (BASE_DIR / "static" / "fonts" / "futura.ttf").read_bytes()
 
     image = Image.new("RGB", (1040, 270), "#fffaf0")
     draw = ImageDraw.Draw(image)
-    font_stream = BytesIO(_STREAK_EMAIL_FONT_BYTES)
-    font = ImageFont.truetype(font_stream, 108)
+    font = ImageFont.truetype(BytesIO(_STREAK_EMAIL_FONT_BYTES), 108)
     while max(draw.textbbox((0, 0), line, font=font)[2] for line in lines) > 990:
         font = ImageFont.truetype(BytesIO(_STREAK_EMAIL_FONT_BYTES), font.size - 4)
 
