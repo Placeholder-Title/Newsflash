@@ -60,11 +60,6 @@
     "category": "technology"
   },
   {
-    "name": "The Verge - Technology",
-    "feed_url": "https://www.theverge.com/rss/index.xml",
-    "category": "technology"
-  },
-  {
     "name": "IEEE Spectrum",
     "feed_url": "https://spectrum.ieee.org/feeds/feed.rss",
     "category": "technology"
