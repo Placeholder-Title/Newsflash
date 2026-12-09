@@ -2787,8 +2787,9 @@ button:active,
 /* One-shot article XP reward toast */
 .article-xp-toast{
     position:fixed;
-    top:24px;
-    right:24px;
+    top:auto;
+    right:22px;
+    bottom:82px;
     z-index:10000;
     padding:10px 17px;
     background:#f2a65a;
@@ -2808,7 +2809,7 @@ button:active,
     100%{opacity:0;transform:translateY(-48px) rotate(2deg)}
 }
 @media(max-width:600px){
-    .article-xp-toast{top:14px;right:14px;padding:9px 14px;font-size:.92rem}
+    .article-xp-toast{top:auto;right:14px;bottom:70px;padding:9px 14px;font-size:.92rem}
 }
 @media(prefers-reduced-motion:reduce){
     .article-xp-toast{animation:none;opacity:1}
