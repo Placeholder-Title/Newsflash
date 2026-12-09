@@ -60,28 +60,14 @@ body {
         );
 
     background-size: 13px 13px;
-
-    /* Keep the base texture away from the decorative bursts. */
-    mask-image:
-        radial-gradient(ellipse 34rem 34rem at 4% 8%, transparent 0%, black 100%),
-        radial-gradient(ellipse 27rem 27rem at 98% 28%, transparent 0%, black 100%),
-        radial-gradient(ellipse 32rem 32rem at 94% 96%, transparent 0%, black 100%),
-        radial-gradient(ellipse 25rem 25rem at 2% 92%, transparent 0%, black 100%);
-
-    mask-composite: intersect;
-    -webkit-mask-image:
-        radial-gradient(ellipse 34rem 34rem at 4% 8%, transparent 0%, black 100%),
-        radial-gradient(ellipse 27rem 27rem at 98% 28%, transparent 0%, black 100%),
-        radial-gradient(ellipse 32rem 32rem at 94% 96%, transparent 0%, black 100%),
-        radial-gradient(ellipse 25rem 25rem at 2% 92%, transparent 0%, black 100%);
-
-    -webkit-mask-composite: source-in;
+    background-position: 0 0;
 }
 
+/* Decorative Ben-Day bursts using one shared dot grid. */
 .background-dots::before {
     content: "";
     position: absolute;
-    inset: -4%;
+    inset: 0;
 
     background-image:
         radial-gradient(
@@ -91,6 +77,7 @@ body {
         );
 
     background-size: 13px 13px;
+    background-position: 0 0;
 
     mask-image:
         radial-gradient(ellipse 34rem 34rem at 4% 8%, black 0%, transparent 100%),
@@ -113,9 +100,6 @@ body {
 
 @media (max-width: 650px) {
     .background-dots::before {
-        inset: -12%;
-        background-size: 13px 13px;
-
         mask-image:
             radial-gradient(ellipse 23rem 23rem at 0% 5%, black 0%, transparent 100%),
             radial-gradient(ellipse 22rem 22rem at 100% 65%, black 0%, transparent 100%);
@@ -123,6 +107,13 @@ body {
         -webkit-mask-image:
             radial-gradient(ellipse 23rem 23rem at 0% 5%, black 0%, transparent 100%),
             radial-gradient(ellipse 22rem 22rem at 100% 65%, black 0%, transparent 100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .background-dots,
+    .background-dots::before {
+        animation: none !important;
     }
 }
 
