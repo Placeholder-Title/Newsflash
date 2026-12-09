@@ -974,13 +974,13 @@ def build_daily_stats(conn, visitor_id, requested_month=None):
         claimed = f"{period_key}:{goal['key']}" in quiz_claimed
         quiz_goals.append({**goal, "completed": completed, "claimed": claimed, "claimable": completed and not claimed})
 
+    missions = build_daily_missions(conn, visitor_id, period)
+
     return {
         "timezone": "Asia/Kolkata",
         "today": today.isoformat(),
         "edition_key": period_key,
         "edition_date": period["edition_date"],
-    missions = build_daily_missions(conn, visitor_id, period)
-
         "quizzes_completed_today": quizzes_today,
         "mission_goals": missions,
         "missions_completed": sum(1 for mission in missions if mission["completed"]),
