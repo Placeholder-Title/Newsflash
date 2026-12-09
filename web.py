@@ -1348,6 +1348,14 @@ def initialise_tracking_database():
                 sent_at TEXT NOT NULL,
                 PRIMARY KEY (visitor_id, milestone_days)
             );
+
+            CREATE TABLE IF NOT EXISTS streak_daily_emails (
+                visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id) ON DELETE CASCADE,
+                email_date TEXT NOT NULL,
+                email_type TEXT NOT NULL CHECK (email_type IN ('at_risk', 'one_away')),
+                sent_at TEXT NOT NULL,
+                PRIMARY KEY (visitor_id, email_date, email_type)
+            );
             CREATE INDEX IF NOT EXISTS idx_account_tokens_user_purpose
                 ON account_tokens(user_id, purpose);
 
@@ -1793,6 +1801,74 @@ def account():
 
     flash("Please try again.", "error")
     return redirect(url_for("account"))
+
+
+@app.post("/internal/cron/streak-at-risk")
+def send_at_risk_streak_emails():
+    """Daily cron endpoint: nudge verified readers with an active streak who are still below two reads."""
+    secret = os.environ.get("STREAK_EMAIL_CRON_SECRET", "")
+    supplied = request.headers.get("Authorization", "")
+    if not secret or not secrets.compare_digest(supplied, f"Bearer {secret}"):
+        abort(404)
+
+    today = datetime.now(IST).date()
+    today_key = today.isoformat()
+    sent = 0
+    skipped = 0
+    failed = 0
+
+    with get_db() as conn:
+        readers = conn.execute(
+            """SELECT u.primary_visitor_id, u.email, u.username
+               FROM users u
+               WHERE u.email_verified_at IS NOT NULL"""
+        ).fetchall()
+
+    for reader in readers:
+        visitor_id = reader["primary_visitor_id"]
+        try:
+            with get_db() as conn:
+                day_counts = get_daily_read_counts(conn, visitor_id)
+                today_count = day_counts.get(today_key, 0)
+                streak = calculate_reading_streaks(day_counts, today)["current_streak"]
+                if today_count >= 2 or streak <= 0:
+                    skipped += 1
+                    continue
+
+                # Do not send an at-risk reminder if the reader already received
+                # either daily nudge. The one-away email takes precedence.
+                reservation = conn.execute(
+                    """INSERT OR IGNORE INTO streak_daily_emails
+                       (visitor_id, email_date, email_type, sent_at)
+                       SELECT ?, ?, 'at_risk', ?
+                       WHERE NOT EXISTS (
+                           SELECT 1 FROM streak_daily_emails
+                           WHERE visitor_id = ? AND email_date = ?
+                       )""",
+                    (visitor_id, today_key, datetime.now(timezone.utc).isoformat(),
+                     visitor_id, today_key),
+                )
+                if reservation.rowcount != 1:
+                    skipped += 1
+                    continue
+
+                config, html = build_streak_email(
+                    "at_risk", reader["username"], current_streak=streak,
+                    articles_remaining=max(1, 3 - today_count),
+                )
+                if send_account_email(reader["email"], config["subject"], html):
+                    sent += 1
+                else:
+                    conn.execute(
+                        "DELETE FROM streak_daily_emails WHERE visitor_id = ? AND email_date = ? AND email_type = 'at_risk'",
+                        (visitor_id, today_key),
+                    )
+                    failed += 1
+        except Exception:
+            failed += 1
+            app.logger.exception("Could not send at-risk streak email to a reader")
+
+    return jsonify({"ok": True, "sent": sent, "skipped": skipped, "failed": failed})
 
 
 @app.post("/profile/test-streak-email")
@@ -2815,18 +2891,53 @@ def outbound(article_id):
                 evaluate_achievements(conn, visitor_id)
                 xp_awarded = True
 
+                # Send the "one away" nudge immediately on the second unique story.
+                today_ist = datetime.now(IST).date()
+                today_key = today_ist.isoformat()
+                day_counts = get_daily_read_counts(conn, visitor_id)
+                today_count = day_counts.get(today_key, 0)
+                streak = calculate_reading_streaks(day_counts, today_ist)["current_streak"]
+                recipient = conn.execute(
+                    "SELECT email, username FROM users WHERE primary_visitor_id = ? AND email_verified_at IS NOT NULL",
+                    (visitor_id,),
+                ).fetchone()
+
+                if recipient and today_count == 2:
+                    # At-risk and one-away are mutually exclusive for a given day.
+                    already_nudged = conn.execute(
+                        "SELECT 1 FROM streak_daily_emails WHERE visitor_id = ? AND email_date = ?",
+                        (visitor_id, today_key),
+                    ).fetchone()
+                    if not already_nudged:
+                        reservation = conn.execute(
+                            """INSERT OR IGNORE INTO streak_daily_emails
+                               (visitor_id, email_date, email_type, sent_at)
+                               VALUES (?, ?, 'one_away', ?)""",
+                            (visitor_id, today_key, now),
+                        )
+                        if reservation.rowcount == 1:
+                            try:
+                                config, html = build_streak_email(
+                                    "one_away", recipient["username"],
+                                    current_streak=streak,
+                                    articles_remaining=1,
+                                )
+                                if not send_account_email(recipient["email"], config["subject"], html):
+                                    conn.execute(
+                                        "DELETE FROM streak_daily_emails WHERE visitor_id = ? AND email_date = ? AND email_type = 'one_away'",
+                                        (visitor_id, today_key),
+                                    )
+                            except Exception:
+                                conn.execute(
+                                    "DELETE FROM streak_daily_emails WHERE visitor_id = ? AND email_date = ? AND email_type = 'one_away'",
+                                    (visitor_id, today_key),
+                                )
+                                app.logger.exception("Could not send one-away streak email")
+
                 # Celebrate each 7-day milestone once, when today's third unique
                 # story completes the qualifying day. Only verified accounts receive it.
-                today_ist = datetime.now(IST).date()
-                day_counts = get_daily_read_counts(conn, visitor_id)
-                streak = calculate_reading_streaks(day_counts, today_ist)["current_streak"]
-                if day_counts.get(today_ist.isoformat(), 0) == 3 and streak > 0 and streak % 7 == 0:
-                    recipient = conn.execute(
-                        "SELECT email, username FROM users WHERE primary_visitor_id = ? AND email_verified_at IS NOT NULL",
-                        (visitor_id,),
-                    ).fetchone()
-                    if recipient:
-                        milestone_cursor = conn.execute(
+                if recipient and today_count == 3 and streak > 0 and streak % 7 == 0:
+                    milestone_cursor = conn.execute(
                             """INSERT OR IGNORE INTO streak_milestone_emails
                                (visitor_id, milestone_days, sent_at) VALUES (?, ?, ?)""",
                             (visitor_id, streak, now),
