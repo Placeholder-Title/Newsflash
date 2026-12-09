@@ -2902,7 +2902,7 @@ def outbound(article_id):
                     (visitor_id,),
                 ).fetchone()
 
-                if recipient and today_count == 2:
+                if recipient and today_count == 2 and streak > 0 and streak % 7 != 6:
                     # At-risk and one-away are mutually exclusive for a given day.
                     already_nudged = conn.execute(
                         "SELECT 1 FROM streak_daily_emails WHERE visitor_id = ? AND email_date = ?",
