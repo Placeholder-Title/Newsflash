@@ -3101,3 +3101,55 @@ button:active,
 .floating-goal:nth-child(5n + 4).is-complete { background: var(--pink, #f5cbd5); }
 .floating-goal:nth-child(5n),
 .floating-goal:nth-child(5n).is-complete { background: #ded6f5; }
+
+
+/* Account settings belongs to the Profile section: keep its navigation state
+   consistent with the other pages, and make paired story actions fit phones. */
+.article-footer {
+    min-width: 0;
+}
+
+.article-actions {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.article-actions .read-button,
+.article-actions .quiz-button {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding-inline: clamp(7px, 2.2vw, 20px);
+    font-size: clamp(9px, 1.05vw, 13px);
+}
+
+@media (max-width: 600px) {
+    .article-footer {
+        min-width: 0;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .article-actions {
+        flex: 1 1 100%;
+        width: 100%;
+        margin-left: 0;
+        gap: clamp(6px, 2vw, 10px);
+    }
+
+    .article-actions .read-button,
+    .article-actions .quiz-button {
+        flex: 1 1 0;
+        justify-content: center;
+        padding: 8px clamp(5px, 2vw, 12px);
+        font-size: clamp(9px, 2.6vw, 11px);
+        letter-spacing: 0;
+    }
+}
+
+@media (max-width: 360px) {
+    .article-actions .read-button,
+    .article-actions .quiz-button {
+        padding-inline: 4px;
+        font-size: 9px;
+    }
+}
