@@ -100,6 +100,7 @@ See [`.env.example`](.env.example) for the template.
 | `SECRET_KEY` | Persistent Flask session signing key |
 | `OPENAI_API_KEY` | OpenAI API access |
 | `OPENAI_MODEL` | Optional model override supported by your API account |
+| `MAX_DAILY_SCORING_ARTICLES` | Maximum article-scoring attempts per Asia/Kolkata day (default: `150`); failed attempts count toward the cap |
 | `RESEND_API_KEY` | Resend transactional email |
 | `MAIL_FROM` | Sender address on a verified domain |
 | `PUBLIC_BASE_URL` | Public site origin used in email links |
