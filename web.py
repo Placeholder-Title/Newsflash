@@ -4,8 +4,10 @@ import secrets
 import os
 import hashlib
 import json
+from io import BytesIO
 from email.utils import parsedate_to_datetime
 import requests
+from PIL import Image, ImageDraw, ImageFont
 import trafilatura
 import random
 from openai import OpenAI
@@ -1032,7 +1034,7 @@ def build_streak_email(email_type, username, current_streak=0, articles_remainin
         "at_risk": {
             "subject": "Your NEWSFLASH streak is waiting",
             "eyebrow": "A LITTLE NUDGE FROM THE NEWSROOM",
-            "headline": "DON'T LET THE<br>STREAK GO COLD.",
+            "headline": "DON'T LET THE STREAK GO COLD.",
             "message": "You've built a reading streak. Give it a little attention today to keep it going.",
             "detail": f"You're on a <strong>{current_streak}-day streak</strong>. Read 3 unique stories today to keep it alive.",
             "button": "OPEN TODAY'S EDITION",
@@ -1040,7 +1042,7 @@ def build_streak_email(email_type, username, current_streak=0, articles_remainin
         "one_away": {
             "subject": "One more story. Keep your streak alive.",
             "eyebrow": "YOU'RE SO CLOSE",
-            "headline": "ONE MORE<br>STORY!",
+            "headline": "ONE MORE STORY!",
             "message": "The finish line is practically waving at you. You're nearly done with today's reading goal.",
             "detail": f"Just <strong>{articles_remaining} more {'story' if articles_remaining == 1 else 'stories'}</strong> to keep your {current_streak}-day streak alive.",
             "button": "READ ONE MORE",
@@ -1048,7 +1050,7 @@ def build_streak_email(email_type, username, current_streak=0, articles_remainin
         "milestone": {
             "subject": f"{current_streak} days informed. That's a streak!",
             "eyebrow": "EXTRA! EXTRA! READ ALL ABOUT IT!",
-            "headline": f"{current_streak} DAYS<br>INFORMED!",
+            "headline": f"{current_streak} DAYS INFORMED!",
             "message": "That's a whole run of showing up, staying curious, and keeping up with a wonderfully weird world.",
             "detail": "Your next edition is waiting. Here's to the next milestone.",
             "button": "BACK TO NEWSFLASH",
@@ -1061,8 +1063,59 @@ def build_streak_email(email_type, username, current_streak=0, articles_remainin
         "emails/streak.html",
         username=username,
         current_streak=current_streak,
+        email_type=email_type,
         **config,
     )
+
+
+@app.get("/email/streak-headline.png")
+def streak_email_headline():
+    """Serve a Gmail-compatible PNG headline rendered with the NEWSFLASH display font."""
+    email_type = request.args.get("type", "milestone")
+    if email_type not in {"at_risk", "one_away", "milestone"}:
+        abort(404)
+    try:
+        streak = max(0, min(9999, int(request.args.get("streak", "0"))))
+    except (TypeError, ValueError):
+        abort(400)
+
+    lines = {
+        "at_risk": ("DON'T LET THE", "STREAK GO COLD."),
+        "one_away": ("ONE MORE", "STORY!"),
+        "milestone": (f"{streak} DAYS", "INFORMED!"),
+    }[email_type]
+
+    # Lilita One is open-licensed. Cache its TTF in-process after the first request.
+    global _STREAK_EMAIL_FONT_BYTES
+    if "_STREAK_EMAIL_FONT_BYTES" not in globals() or _STREAK_EMAIL_FONT_BYTES is None:
+        font_url = "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf"
+        response = requests.get(font_url, timeout=8)
+        response.raise_for_status()
+        _STREAK_EMAIL_FONT_BYTES = response.content
+
+    image = Image.new("RGB", (1040, 270), "#fffaf0")
+    draw = ImageDraw.Draw(image)
+    font_stream = BytesIO(_STREAK_EMAIL_FONT_BYTES)
+    font = ImageFont.truetype(font_stream, 108)
+    while max(draw.textbbox((0, 0), line, font=font)[2] for line in lines) > 990:
+        font = ImageFont.truetype(BytesIO(_STREAK_EMAIL_FONT_BYTES), font.size - 4)
+
+    line_height = 116
+    total_height = line_height * 2
+    top = (270 - total_height) // 2
+    for index, line in enumerate(lines):
+        bounds = draw.textbbox((0, 0), line, font=font, stroke_width=1)
+        x = (1040 - (bounds[2] - bounds[0])) // 2
+        y = top + index * line_height - bounds[1]
+        draw.text((x + 5, y + 6), line, font=font, fill="#d7c8b2", stroke_width=2, stroke_fill="#d7c8b2")
+        draw.text((x, y), line, font=font, fill="#171717", stroke_width=1, stroke_fill="#171717")
+
+    output = BytesIO()
+    image.save(output, format="PNG", optimize=True)
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "image/png"
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 def create_auth_token(conn, user_id, purpose):
