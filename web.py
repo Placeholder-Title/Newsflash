@@ -1683,22 +1683,18 @@ def send_test_streak_email():
     email_type = request.form.get("email_type", "at_risk")
     with get_db() as conn:
         user = conn.execute(
-            "SELECT email, username, email_verified_at FROM users WHERE id = ?",
+            "SELECT email, username, email_verified_at, primary_visitor_id FROM users WHERE id = ?",
             (user_context["id"],),
         ).fetchone()
     if not user or not user["email_verified_at"]:
         flash("Verify your account email before sending a test.", "error")
         return redirect(url_for("profile"))
     try:
-        day_counts = get_daily_read_counts(conn, user_context["id"] and user_context.get("visitor_id") or "")
-        current_streak = 0
-        if user_context.get("primary_visitor_id"):
-            day_counts = get_daily_read_counts(conn, user_context["primary_visitor_id"])
-            current_streak = calculate_reading_streaks(day_counts, datetime.now(IST).date())["current_streak"]
-        else:
-            current_streak = calculate_reading_streaks(
-                get_daily_read_counts(conn, g.visitor_id), datetime.now(IST).date()
-            )["current_streak"]
+        with get_db() as conn:
+            day_counts = get_daily_read_counts(conn, user["primary_visitor_id"])
+        current_streak = calculate_reading_streaks(
+            day_counts, datetime.now(IST).date()
+        )["current_streak"]
         articles_read_today = day_counts.get(datetime.now(IST).date().isoformat(), 0)
         config, html = build_streak_email(
             email_type,
