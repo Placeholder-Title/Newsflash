@@ -1026,6 +1026,45 @@ def send_account_email(recipient, subject, html):
         return False
 
 
+def build_streak_email(email_type, username, current_streak=0, articles_remaining=1):
+    """Render one of the NEWSFLASH streak email designs."""
+    templates = {
+        "at_risk": {
+            "subject": "Your NEWSFLASH streak is waiting",
+            "eyebrow": "A LITTLE NUDGE FROM THE NEWSROOM",
+            "headline": "DON'T LET THE<br>STREAK GO COLD.",
+            "message": "You've built a reading streak. Give it a little attention today to keep it going.",
+            "detail": f"You're on a <strong>{current_streak}-day streak</strong>. Read 3 unique stories today to keep it alive.",
+            "button": "OPEN TODAY'S EDITION",
+        },
+        "one_away": {
+            "subject": "One more story. Keep your streak alive.",
+            "eyebrow": "YOU'RE SO CLOSE",
+            "headline": "ONE MORE<br>STORY!",
+            "message": "The finish line is practically waving at you. You're nearly done with today's reading goal.",
+            "detail": f"Just <strong>{articles_remaining} more {'story' if articles_remaining == 1 else 'stories'}</strong> to keep your {current_streak}-day streak alive.",
+            "button": "READ ONE MORE",
+        },
+        "milestone": {
+            "subject": f"{current_streak} days informed. That's a streak!",
+            "eyebrow": "EXTRA! EXTRA! READ ALL ABOUT IT!",
+            "headline": f"{current_streak} DAYS<br>INFORMED!",
+            "message": "That's a whole run of showing up, staying curious, and keeping up with a wonderfully weird world.",
+            "detail": "Your next edition is waiting. Here's to the next milestone.",
+            "button": "BACK TO NEWSFLASH",
+        },
+    }
+    config = templates.get(email_type)
+    if not config:
+        raise ValueError("Unknown streak email type")
+    return config, render_template(
+        "emails/streak.html",
+        username=username,
+        current_streak=current_streak,
+        **config,
+    )
+
+
 def create_auth_token(conn, user_id, purpose):
     token = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
@@ -1624,6 +1663,37 @@ def account():
         return redirect(url_for("profile"))
 
     flash("Please try again.", "error")
+    return redirect(url_for("account"))
+
+
+@app.post("/account/test-streak-email")
+def send_test_streak_email():
+    if not g.authenticated_user:
+        abort(401)
+    if not valid_auth_csrf():
+        abort(400)
+    email_type = request.form.get("email_type", "at_risk")
+    with get_db() as conn:
+        user = conn.execute(
+            "SELECT email, username, email_verified_at FROM users WHERE id = ?",
+            (g.authenticated_user["id"],),
+        ).fetchone()
+    if not user or not user["email_verified_at"]:
+        flash("Verify your account email before sending a test.", "error")
+        return redirect(url_for("account"))
+    try:
+        config, html = build_streak_email(
+            email_type,
+            user["username"],
+            current_streak=7,
+            articles_remaining=1,
+        )
+    except ValueError:
+        abort(400)
+    if send_account_email(user["email"], "[TEST] " + config["subject"], html):
+        flash(f"Test email sent to {user['email']}. Check your inbox.", "success")
+    else:
+        flash("The test email could not be sent. Check the Resend configuration in Railway.", "error")
     return redirect(url_for("account"))
 
 
