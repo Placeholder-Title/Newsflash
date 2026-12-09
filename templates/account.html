@@ -58,6 +58,18 @@
         <p class="account-email">{{ authenticated_user.email }}</p>
         <p>Your reading progress is synced to this account. Sign in on another device to pick up where you left off.</p>
         <div class="account-divider"></div>
+        <h3 class="username-change-title">Test NEWSFLASH emails</h3>
+        <p>Send yourself sample streak emails. These are test messages only; automatic reminders are not enabled.</p>
+        <div class="account-form">
+          {% for email_type, email_label in [('at_risk', 'STREAK AT RISK'), ('one_away', 'ONE STORY LEFT'), ('milestone', 'STREAK MILESTONE')] %}
+          <form method="post" action="{{ url_for('send_test_streak_email') }}">
+            <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+            <input type="hidden" name="email_type" value="{{ email_type }}">
+            <button class="account-submit secondary" type="submit">SEND: {{ email_label }}</button>
+          </form>
+          {% endfor %}
+        </div>
+        <div class="account-divider"></div>
         <h3 class="username-change-title">Change your username</h3>
         <p>Fancy a different name? You can change it once every 30 days. Your old username becomes available for someone else to use.</p>
         <form method="post" action="{{ url_for('account') }}" class="account-form username-change-form">
