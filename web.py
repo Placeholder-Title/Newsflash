@@ -12,6 +12,7 @@ import trafilatura
 import random
 from openai import OpenAI
 from achievements import ACHIEVEMENTS
+from quiz_engine import browser_session, generate_article_quiz, QUIZ_VERSION
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
@@ -2563,8 +2564,8 @@ def article_quiz(article_id):
             abort(404)
 
         cached = conn.execute(
-            "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = 3",
-            (article_id,),
+            "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = ?",
+            (article_id, QUIZ_VERSION),
         ).fetchone()
 
         payload = request.get_json(silent=True) or {}
@@ -2663,125 +2664,8 @@ def article_quiz(article_id):
                 "additionalProperties": False
             }
             try:
-                page = requests.get(
-                    article["url"],
-                    headers={
-                        "User-Agent": (
-                            "Mozilla/5.0 (X11; Linux x86_64) "
-                            "AppleWebKit/537.36 (KHTML, like Gecko) "
-                            "Chrome/131.0.0.0 Safari/537.36"
-                        ),
-                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                        "Accept-Language": "en-US,en;q=0.9",
-                    },
-                    timeout=(5, 12),
-                    allow_redirects=True,
-                )
-                page.raise_for_status()
-                article_text = trafilatura.extract(
-                    page.text,
-                    include_comments=False,
-                    include_tables=True,
-                    favor_precision=True,
-                )
-
-                # Some publisher templates fragment the story into short blocks.
-                # Retry with recall-oriented extraction before giving up.
-                if not article_text or len(article_text.strip()) < 900:
-                    article_text = trafilatura.extract(
-                        page.text,
-                        include_comments=False,
-                        include_tables=True,
-                        favor_recall=True,
-                    )
-
-                # Compare publisher extraction with all stored RSS/AI article text,
-                # and use whichever contains more material. This also helps when a
-                # publisher returns a short fragment instead of the full story.
-                stored_parts = [
-                    article["summary"] or "",
-                    article["ai_summary"] or "",
-                    article["ai_why_important"] or "",
-                ]
-                stored_text = "\n\n".join(
-                    part.strip() for part in stored_parts if part and part.strip()
-                )
-                if len(stored_text) > len(article_text or ""):
-                    article_text = stored_text
-
-                # Very short stories should receive a shorter quiz, not be forced
-                # into three questions that the source cannot fairly support.
-                if not article_text or len(article_text.strip()) < 80:
-                    raise RuntimeError(
-                        "The publisher and RSS feed did not provide enough source "
-                        "material to make even one reliable question."
-                    )
-
-                # Scale quiz length to the amount of usable reporting.
-                source_text = article_text.strip()[:12000]
-                source_length = len(source_text)
-                question_count = 1 if source_length < 350 else 2 if source_length < 900 else 3
-                schema["properties"]["questions"]["minItems"] = question_count
-                schema["properties"]["questions"]["maxItems"] = question_count
-                response = client.responses.create(
-                    model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-                    input=(
-                        "You are writing a challenging reading-comprehension quiz for NEWSFLASH. "
-                        "The reader must have read the article carefully to answer. "
-                        f"Create exactly {question_count} multiple-choice question(s), each testing "
-                        "a concrete detail or relationship stated in the article.\n\n"
-                        "STRICT RULES:\n"
-                        "- Use only the provided article material as the factual source. "
-                        "The headline is context only: do not add facts from general knowledge "
-                        "or infer details that are not stated in the material.\n"
-                        "- Ask about specific reported evidence: a named person or organisation's "
-                        "role, a particular number or comparison, a sequence of events, a stated "
-                        "reason, a method, a location, or a qualification in the reporting.\n"
-                        "- Avoid generic questions like 'what is the main topic?' or anything "
-                        "answerable from the headline alone.\n"
-                        "- Make all four options plausible and similar in length, specificity, "
-                        "grammar and level of detail. Keep the correct option concise; never make "
-                        "it conspicuously longer or more qualified than the distractors.\n"
-                        "- Distractors should be believable but contradicted by, or not supported "
-                        "by, the article. Do not invent obscure facts.\n"
-                        "- Spread correct answers across different option positions.\n"
-                        "- Explanations must point to the relevant detail in the article, not "
-                        "repeat the question.\n"
-                        f"- Create exactly {question_count} fair question(s). For a short article, "
-                        "focus on its strongest reported detail rather than inventing extra "
-                        "questions or relying on outside knowledge.\n\n"
-                        f"Headline (context only): {article['title']}\n\n"
-                        f"FULL ARTICLE TEXT:\n{source_text}"
-                    ),
-                    text={"format": {
-                        "type": "json_schema",
-                        "name": "article_quiz",
-                        "strict": True,
-                        "schema": schema,
-                    }},
-                    max_output_tokens=1200,
-                )
-                if response.status != "completed" or not response.output_text:
-                    raise RuntimeError("Quiz generation did not return a completed response.")
-                quiz = json.loads(response.output_text)
-                # Randomise option order after generation so answer length/position
-                # cannot become a reliable shortcut for players.
-                for question in quiz["questions"]:
-                    correct_option = question["options"][int(question["answer"])]
-                    options = list(question["options"])
-                    random.shuffle(options)
-                    question["options"] = options
-                    question["answer"] = options.index(correct_option)
-                conn.execute(
-                    """INSERT INTO article_quizzes
-                       (article_id, quiz_json, created_at, quiz_version)
-                       VALUES (?, ?, ?, 2)
-                       ON CONFLICT(article_id) DO UPDATE SET
-                           quiz_json=excluded.quiz_json,
-                           created_at=excluded.created_at,
-                           quiz_version=3""",
-                    (article_id, json.dumps(quiz), datetime.now(timezone.utc).isoformat()),
-                )
+                with browser_session() as browser:
+                    quiz = generate_article_quiz(conn, article, browser=browser)
             except Exception:
                 app.logger.exception("Could not generate article quiz for %s", article_id)
                 return {"error": "We couldn't make this quiz right now. Please try again later."}, 503

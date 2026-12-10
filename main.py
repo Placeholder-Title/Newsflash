@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import feedparser
 import requests
 from openai import OpenAI
+from quiz_engine import generate_edition_quizzes
 
 BASE_DIR = Path(__file__).resolve().parent
 SOURCES_FILE = BASE_DIR / "sources.json"
@@ -183,6 +184,13 @@ def initialise_database(conn: sqlite3.Connection) -> None:
 
         CREATE INDEX IF NOT EXISTS idx_edition_articles_article
             ON edition_articles(article_id);
+
+        CREATE TABLE IF NOT EXISTS article_quizzes (
+            article_id INTEGER PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE,
+            quiz_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            quiz_version INTEGER NOT NULL DEFAULT 1
+        );
 
         CREATE TABLE IF NOT EXISTS ai_scoring_daily_usage (
             usage_date TEXT PRIMARY KEY,
@@ -699,6 +707,14 @@ def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None =
 
     logging.info("Published NEWSFLASH edition %s with exactly %d articles",
                  edition_date, len(selected))
+
+    # Quiz creation runs in the background worker, after the edition is committed.
+    # It is sequential and isolated from Gunicorn; failures remain available for
+    # the existing on-demand quiz endpoint to retry later.
+    try:
+        generate_edition_quizzes(conn, edition_date)
+    except Exception:
+        logging.exception("Edition %s published, but quiz pre-generation failed", edition_date)
     return True
 
 
