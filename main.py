@@ -625,11 +625,19 @@ Return exactly {ARTICLES_PER_EDITION} distinct IDs, all from the supplied candid
 Candidates:
 {json.dumps(payload, ensure_ascii=False)}
 """
+    day = edition_date
+    reserve_input = max(1800, (len(prompt) + 2) // 3)
+    reserve_output = 1200
+    if not reserve_token_budget(conn, day, reserve_input, reserve_output):
+        raise RuntimeError("Daily AI token budget reached before final edition selection.")
     result = call_json(
         client, prompt,
         schema=EDITION_SCHEMA,
         schema_name="newsflash_daily_edition",
         max_output_tokens=1200,
+        usage_callback=lambda usage: record_scoring_usage(
+            conn, day, usage, reserve_input, reserve_output
+        ),
     )
     ids = result.get("article_ids", [])
     valid_ids = {row["id"] for row in candidates}
@@ -672,6 +680,7 @@ def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None =
     try:
         conn.execute("BEGIN IMMEDIATE")
         if existing:
+            conn.execute("DELETE FROM edition_articles WHERE edition_id = ?", (existing["id"],))
             conn.execute("DELETE FROM editions WHERE id = ?", (existing["id"],))
         cursor = conn.execute(
             "INSERT INTO editions (edition_date, created_at, model) VALUES (?, ?, ?)",
