@@ -3115,3 +3115,30 @@ button:active,
     align-items: center;
     padding: 7px 9px;
 }
+
+
+/* Hand-illustrated nameplates supplied in static/backgrounds. */
+.leader-row.nameplate-cityscape,
+.cosmetic-swatch.nameplate-cityscape,
+.cosmetic-nameplate.nameplate-cityscape {
+    background-image: url("/static/backgrounds/skyline.png") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+.leader-row.nameplate-waves,
+.cosmetic-swatch.nameplate-waves,
+.cosmetic-nameplate.nameplate-waves {
+    background-image: url("/static/backgrounds/Ocean%20Current.png") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+.leader-row.nameplate-candy,
+.cosmetic-swatch.nameplate-candy,
+.cosmetic-nameplate.nameplate-candy {
+    background-image: url("/static/backgrounds/Candy%20Stripy.png") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
