@@ -2779,7 +2779,7 @@ def article_quiz(article_id):
                        ON CONFLICT(article_id) DO UPDATE SET
                            quiz_json=excluded.quiz_json,
                            created_at=excluded.created_at,
-                           quiz_version=2""",
+                           quiz_version=3""",
                     (article_id, json.dumps(quiz), datetime.now(timezone.utc).isoformat()),
                 )
             except Exception:
