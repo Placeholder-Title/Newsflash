@@ -2556,8 +2556,15 @@ def article_quiz(article_id):
         return {"error": "Sign in to take quizzes."}, 401
     with get_db() as conn:
         article = conn.execute(
-            """SELECT id, title, url, summary, ai_summary, ai_why_important
-               FROM articles WHERE id = ?""",
+            """SELECT a.id, a.title, a.url, a.summary, a.ai_summary, a.ai_why_important,
+                      a.ai_category, a.author, a.published_at,
+                      GROUP_CONCAT(DISTINCT s.name) AS source_names,
+                      GROUP_CONCAT(DISTINCT s.category) AS source_categories
+               FROM articles a
+               LEFT JOIN article_sources ax ON ax.article_id = a.id
+               LEFT JOIN sources s ON s.id = ax.source_id
+               WHERE a.id = ?
+               GROUP BY a.id""",
             (article_id,),
         ).fetchone()
         if article is None:
@@ -2634,8 +2641,8 @@ def article_quiz(article_id):
             quiz = json.loads(cached["quiz_json"])
         else:
             try:
-                # On-demand fallback stays lightweight; Chromium is reserved for
-                # the background edition pre-generation worker.
+                # Retry on demand if morning pre-generation failed. The quiz
+                # engine uses RSS/metadata automatically when the publisher returns 403.
                 quiz = generate_article_quiz(conn, article)
             except Exception:
                 app.logger.exception("Could not generate article quiz for %s", article_id)
