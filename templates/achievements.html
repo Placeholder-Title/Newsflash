@@ -89,7 +89,9 @@
                         class="achievement-sticker {{ 'is-unlocked' if achievement.unlocked else 'is-locked' }} {{ 'is-secret' if achievement.is_secret_locked else '' }}"
                         aria-expanded="false"
                         aria-label="{{ achievement.display_name }}. {{ achievement.display_description }}"
-                        data-achievement-sticker>
+                        data-achievement-sticker
+                        data-achievement-id="{{ achievement.id }}"
+                        data-achievement-locked="{{ 'true' if not achievement.unlocked else 'false' }}>
                     <span class="achievement-sticker-art" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><use href="#achievement-icon-{{ achievement.icon }}"></use></svg>
                     </span>
@@ -119,9 +121,34 @@
 <script>
 (() => {
     const stickers = [...document.querySelectorAll('[data-achievement-sticker]')];
+    const easterEggKey = 'NEWSFLASH_ROLLIN_AROUND_CLICKS';
+    const csrfToken = {{ auth_csrf_token()|tojson }};
     stickers.forEach((sticker) => {
         sticker.addEventListener('click', (event) => {
             event.stopPropagation();
+
+            if (sticker.dataset.achievementId === 'rollin-around'
+                && sticker.dataset.achievementLocked === 'true') {
+                const clicks = Number(sessionStorage.getItem(easterEggKey) || '0') + 1;
+                sessionStorage.setItem(easterEggKey, String(clicks));
+
+                if (clicks >= 5) {
+                    // Open directly in the click event so popup blockers allow it.
+                    window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank', 'noopener,noreferrer');
+                    sticker.dataset.achievementLocked = 'unlocking';
+                    fetch('/api/achievements/konami', {
+                        method: 'POST',
+                        headers: { 'X-CSRF-Token': csrfToken }
+                    }).then(response => {
+                        if (!response.ok) throw new Error('Could not unlock achievement.');
+                        sessionStorage.removeItem(easterEggKey);
+                        window.location.reload();
+                    }).catch(() => {
+                        sticker.dataset.achievementLocked = 'true';
+                    });
+                }
+            }
+
             const wasOpen = sticker.classList.contains('is-open');
             stickers.forEach((item) => {
                 item.classList.remove('is-open');
