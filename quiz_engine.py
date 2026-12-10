@@ -2,14 +2,13 @@ import json
 import logging
 import os
 import random
-from contextlib import contextmanager
 from datetime import datetime, timezone
 
 import requests
 import trafilatura
 from openai import OpenAI
 
-QUIZ_VERSION = 4
+QUIZ_VERSION = 5
 MIN_ARTICLE_TEXT = 80
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -18,17 +17,7 @@ USER_AGENT = (
 
 
 class PublisherAccessBlocked(RuntimeError):
-    """The publisher explicitly denied access; do not retry through a browser."""
-
-
-def _looks_like_block_page(html):
-    sample = (html or "")[:30000].lower()
-    markers = (
-        "access denied", "request blocked", "temporarily blocked",
-        "verify you are human", "captcha", "unusual traffic",
-        "automated requests", "enable javascript and cookies to continue",
-    )
-    return any(marker in sample for marker in markers)
+    """The publisher denied access to the full article."""
 
 
 def _extract(html):
@@ -46,60 +35,7 @@ def _extract(html):
     return (text or "").strip()
 
 
-class LazyBrowserSession:
-    """Launch Chromium only when an accessible page needs JavaScript rendering."""
-
-    def __init__(self):
-        self.playwright = None
-        self.browser = None
-        self.started = False
-
-    def get(self):
-        if self.started:
-            return self.browser
-        self.started = True
-        if os.environ.get("QUIZ_BROWSER_ENABLED", "true").lower() not in {"1", "true", "yes"}:
-            return None
-        try:
-            from playwright.sync_api import sync_playwright
-            self.playwright = sync_playwright().start()
-            self.browser = self.playwright.chromium.launch(
-                headless=True,
-                args=["--no-sandbox", "--disable-dev-shm-usage"],
-            )
-            logging.info("Quiz browser session started on demand")
-            return self.browser
-        except Exception:
-            logging.exception("Headless browser unavailable; using normal HTML extraction only")
-            self.close()
-            return None
-
-    def close(self):
-        if self.browser is not None:
-            try:
-                self.browser.close()
-            except Exception:
-                pass
-            self.browser = None
-        if self.playwright is not None:
-            try:
-                self.playwright.stop()
-            except Exception:
-                pass
-            self.playwright = None
-
-
-@contextmanager
-def browser_session():
-    """Lazy, single-browser session used only by the background edition worker."""
-    session = LazyBrowserSession()
-    try:
-        yield session
-    finally:
-        session.close()
-
-
-def extract_article_text(url, browser=None):
+def extract_article_text(url):
     response = requests.get(
         url,
         headers={
@@ -110,62 +46,60 @@ def extract_article_text(url, browser=None):
         timeout=(6, 18),
         allow_redirects=True,
     )
-    if response.status_code in (401, 403, 429):
-        raise PublisherAccessBlocked(
-            f"Publisher returned HTTP {response.status_code}; browser retry skipped."
-        )
+    if response.status_code == 403:
+        raise PublisherAccessBlocked("Publisher returned HTTP 403.")
     response.raise_for_status()
-
-    html = response.text
-    if _looks_like_block_page(html):
-        raise PublisherAccessBlocked("Publisher returned an access-challenge page.")
-    article_text = _extract(html)
-
-    # Browser rendering is only for pages that already returned HTTP 200 but
-    # contain too little extractable text, typically because the article body
-    # is rendered client-side. It is not used to retry 401/403/429 responses.
-    browser_instance = browser.get() if browser is not None and len(article_text) < 900 else None
-    if browser_instance is not None:
-        page = None
-        try:
-            page = browser_instance.new_page()
-            navigation = page.goto(url, wait_until="domcontentloaded", timeout=25000)
-            if navigation and navigation.status in (401, 403, 429):
-                raise PublisherAccessBlocked(
-                    f"Publisher returned HTTP {navigation.status} to browser request."
-                )
-            page.wait_for_timeout(1000)
-            rendered_html = page.content()
-            if _looks_like_block_page(rendered_html):
-                raise PublisherAccessBlocked("Browser received an access-challenge page.")
-            rendered_text = _extract(rendered_html)
-            if len(rendered_text) > len(article_text):
-                article_text = rendered_text
-        finally:
-            if page is not None:
-                page.close()
-
+    article_text = _extract(response.text)
     if len(article_text) < MIN_ARTICLE_TEXT:
         raise RuntimeError(
-            "The publisher page did not expose enough full article text "
-            "to create a reliable quiz."
+            "The publisher page did not expose enough article text to create a reliable quiz."
         )
     return article_text
 
 
-def generate_article_quiz(conn, article, browser=None):
-    """Generate and cache a quiz using publisher article text only (never RSS)."""
-    cached = conn.execute(
-        "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = ?",
-        (article["id"], QUIZ_VERSION),
-    ).fetchone()
-    if cached:
-        return json.loads(cached["quiz_json"])
+def _rss_metadata_source(article):
+    """Build a labelled fallback source from stored RSS text and article metadata."""
+    summary = (article["summary"] or "").strip()
+    ai_summary = (article["ai_summary"] or "").strip()
+    why_important = (article["ai_why_important"] or "").strip()
+    title = (article["title"] or "").strip()
+    source_names = (article["source_names"] or "").strip()
+    source_categories = (article["source_categories"] or "").strip()
+    author = (article["author"] or "").strip()
+    published_at = (article["published_at"] or "").strip()
+    ai_category = (article["ai_category"] or "").strip()
 
-    article_text = extract_article_text(article["url"], browser=browser)
-    source_text = article_text[:12000]
+    # Prefer the original RSS description. The editorial summary is a secondary
+    # fallback when an RSS feed supplied no usable description.
+    if len(summary) >= 40:
+        factual_text = summary
+        source_kind = "RSS description and article metadata"
+    elif len(ai_summary) >= 40:
+        factual_text = ai_summary
+        source_kind = "available article summary and metadata"
+    else:
+        raise RuntimeError(
+            "Publisher returned HTTP 403 and this article has no usable RSS description."
+        )
+
+    metadata = [
+        f"Headline: {title}" if title else "",
+        f"Publisher/source: {source_names}" if source_names else "",
+        f"Author: {author}" if author else "",
+        f"Published: {published_at}" if published_at else "",
+        f"Feed category: {source_categories}" if source_categories else "",
+        f"NEWSFLASH category: {ai_category}" if ai_category else "",
+        f"Why it matters (editorial context, not a source of new facts): {why_important}" if why_important else "",
+    ]
+    return source_kind, "\n".join(x for x in metadata if x) + "\n\nRSS/article summary:\n" + factual_text
+
+
+def _create_quiz(client, article, source_text, source_kind):
     source_length = len(source_text)
-    question_count = 1 if source_length < 350 else 2 if source_length < 900 else 3
+    if source_kind == "full publisher article":
+        question_count = 1 if source_length < 350 else 2 if source_length < 900 else 3
+    else:
+        question_count = 1 if source_length < 650 else 2
 
     schema = {
         "type": "object",
@@ -196,34 +130,46 @@ def generate_article_quiz(conn, article, browser=None):
         "additionalProperties": False,
     }
 
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key:
-        raise RuntimeError("Quiz generation is not configured.")
-    client = OpenAI(api_key=api_key)
-    response = client.responses.create(
-        model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-        input=(
-            "You are writing a challenging reading-comprehension quiz for NEWSFLASH. "
-            "The reader must have read the article carefully to answer. "
-            f"Create exactly {question_count} multiple-choice question(s), each testing "
-            "a concrete detail or relationship stated in the article.\n\n"
-            "STRICT RULES:\n"
-            "- Use only the supplied full publisher article text as the factual source. "
+    if source_kind == "full publisher article":
+        source_rules = (
+            "- Use only the supplied full publisher article text for factual answers. "
             "Do not use the headline, RSS, summaries, or outside knowledge to supply facts.\n"
             "- Ask about specific reported evidence: a named person or organisation's "
             "role, a particular number or comparison, a sequence of events, a stated "
             "reason, a method, a location, or a qualification in the reporting.\n"
+        )
+    else:
+        source_rules = (
+            "- This is the RSS/metadata fallback because the publisher returned HTTP 403. "
+            "Use only information explicitly present in the supplied RSS/article summary "
+            "and metadata. Do not invent details or supplement it with outside knowledge.\n"
+            "- Keep questions proportionate to the short source: test a concrete detail, "
+            "relationship, named entity, or fact actually stated in the summary. Do not "
+            "pretend the summary contains details it does not contain.\n"
+            "- Headline, publisher, author, date and category may be tested only when "
+            "the requested answer is directly present in those metadata fields.\n"
+        )
+
+    response = client.responses.create(
+        model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+        input=(
+            "You are writing a challenging but fair reading-comprehension quiz for NEWSFLASH. "
+            "The reader must have read the supplied source carefully to answer. "
+            f"Create exactly {question_count} multiple-choice question(s).\n\n"
+            "STRICT RULES:\n"
+            f"{source_rules}"
             "- Avoid generic questions like 'what is the main topic?' or anything "
-            "answerable from the headline alone.\n"
+            "answerable from a vague impression alone.\n"
             "- Make all four options plausible and similar in length, specificity, "
-            "grammar and level of detail. Keep the correct option concise.\n"
+            "grammar and level of detail.\n"
             "- Distractors should be believable but contradicted by, or not supported "
-            "by, the article. Do not invent obscure facts.\n"
+            "by, the supplied source. Do not invent obscure facts.\n"
             "- Spread correct answers across different option positions.\n"
-            "- Explanations must point to the relevant detail in the article.\n"
+            "- Explanations must point to the relevant supplied detail.\n"
             f"- Create exactly {question_count} fair question(s).\n\n"
-            f"Headline (context only): {article['title']}\n\n"
-            f"FULL PUBLISHER ARTICLE TEXT:\n{source_text}"
+            f"Headline (context): {article['title']}\n\n"
+            f"SOURCE TYPE: {source_kind}\n"
+            f"SOURCE TEXT AND METADATA:\n{source_text[:12000]}"
         ),
         text={
             "format": {
@@ -245,7 +191,34 @@ def generate_article_quiz(conn, article, browser=None):
         random.shuffle(options)
         question["options"] = options
         question["answer"] = options.index(correct_option)
+    return quiz
 
+
+def generate_article_quiz(conn, article):
+    """Generate/cache a quiz; use RSS and metadata only when the publisher returns 403."""
+    cached = conn.execute(
+        "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = ?",
+        (article["id"], QUIZ_VERSION),
+    ).fetchone()
+    if cached:
+        return json.loads(cached["quiz_json"])
+
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Quiz generation is not configured.")
+    client = OpenAI(api_key=api_key)
+
+    try:
+        article_text = extract_article_text(article["url"])
+        source_kind = "full publisher article"
+    except PublisherAccessBlocked:
+        source_kind, article_text = _rss_metadata_source(article)
+        logging.info(
+            "Publisher returned HTTP 403 for article %s; generating quiz from RSS and metadata",
+            article["id"],
+        )
+
+    quiz = _create_quiz(client, article, article_text, source_kind)
     conn.execute(
         """INSERT INTO article_quizzes
            (article_id, quiz_json, created_at, quiz_version)
@@ -268,35 +241,40 @@ def generate_article_quiz(conn, article, browser=None):
 def generate_edition_quizzes(conn, edition_date):
     """Pre-generate every selected article quiz sequentially after publication."""
     articles = conn.execute(
-        """SELECT a.id, a.title, a.url
+        """SELECT a.id, a.title, a.url, a.summary, a.ai_summary,
+                  a.ai_why_important, a.ai_category, a.author, a.published_at,
+                  GROUP_CONCAT(DISTINCT s.name) AS source_names,
+                  GROUP_CONCAT(DISTINCT s.category) AS source_categories
            FROM editions e
            JOIN edition_articles ea ON ea.edition_id = e.id
            JOIN articles a ON a.id = ea.article_id
+           LEFT JOIN article_sources ax ON ax.article_id = a.id
+           LEFT JOIN sources s ON s.id = ax.source_id
            WHERE e.edition_date = ?
+           GROUP BY a.id
            ORDER BY ea.position""",
         (edition_date,),
     ).fetchall()
 
     generated = 0
     failed = 0
-    with browser_session() as browser:
-        for article in articles:
-            cached = conn.execute(
-                "SELECT 1 FROM article_quizzes WHERE article_id = ? AND quiz_version = ?",
-                (article["id"], QUIZ_VERSION),
-            ).fetchone()
-            if cached:
-                continue
-            try:
-                generate_article_quiz(conn, article, browser=browser)
-                generated += 1
-                logging.info("Pre-generated quiz for article %s", article["id"])
-            except Exception as exc:
-                failed += 1
-                logging.warning(
-                    "Morning quiz generation failed for article %s (%s): %s",
-                    article["id"], article["title"], exc,
-                )
+    for article in articles:
+        cached = conn.execute(
+            "SELECT 1 FROM article_quizzes WHERE article_id = ? AND quiz_version = ?",
+            (article["id"], QUIZ_VERSION),
+        ).fetchone()
+        if cached:
+            continue
+        try:
+            generate_article_quiz(conn, article)
+            generated += 1
+            logging.info("Pre-generated quiz for article %s", article["id"])
+        except Exception as exc:
+            failed += 1
+            logging.warning(
+                "Morning quiz generation failed for article %s (%s): %s",
+                article["id"], article["title"], exc,
+            )
     logging.info(
         "Edition %s quiz pre-generation complete: generated=%d failed=%d total=%d",
         edition_date, generated, failed, len(articles),
