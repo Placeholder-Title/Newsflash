@@ -232,9 +232,24 @@ def fetch_feed(source: dict) -> list[dict]:
         url = (entry.get("link") or "").strip()
         if not title or not url:
             continue
-        summary = entry.get("summary") or entry.get("description") or ""
-        summary = re.sub(r"<[^>]+>", " ", summary)
-        summary = re.sub(r"\s+", " ", summary).strip()
+        # Some feeds expose a fuller article body in content:encoded / content,
+        # separately from the short RSS summary. Prefer whichever field contains
+        # the most usable text so quizzes have a better chance of using the story.
+        raw_candidates = [
+            entry.get("summary") or "",
+            entry.get("description") or "",
+        ]
+        for content_item in (entry.get("content") or []):
+            if isinstance(content_item, dict):
+                raw_candidates.append(content_item.get("value") or "")
+
+        text_candidates = []
+        for candidate in raw_candidates:
+            clean = re.sub(r"<[^>]+>", " ", candidate)
+            clean = re.sub(r"\s+", " ", clean).strip()
+            if clean:
+                text_candidates.append(clean)
+        summary = max(text_candidates, key=len, default="")
         found.append({
             "title": title,
             "url": url,
@@ -272,6 +287,16 @@ def save_articles(conn: sqlite3.Connection, source: dict, articles: list[dict]) 
         if cursor.rowcount == 1:
             inserted += 1
             new_ids.append(cursor.lastrowid)
+        elif article["summary"]:
+            # Feeds can publish a short teaser first and a fuller content:encoded
+            # body later. Upgrade the stored text, but never replace richer text
+            # with a shorter refresh.
+            conn.execute(
+                """UPDATE articles SET summary = ?
+                   WHERE canonical_url = ?
+                     AND length(COALESCE(summary, '')) < length(?)""",
+                (article["summary"], article["canonical_url"], article["summary"]),
+            )
 
         row = conn.execute(
             "SELECT id FROM articles WHERE canonical_url = ?",
