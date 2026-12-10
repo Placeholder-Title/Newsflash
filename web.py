@@ -2303,6 +2303,7 @@ def customise():
     with get_db() as conn:
         state = get_cosmetic_state(conn, g.visitor_id)
     state["display_name"] = g.authenticated_user["username"]
+    state["is_admin"] = g.authenticated_user["username"].casefold() == "shloke"
     state["cosmetics"] = cosmetic_display_from_ids(state["equipped"])
     return render_template("customise.html", **state)
 
@@ -2325,7 +2326,8 @@ def equip_cosmetic():
         return {"error": "Unknown cosmetic."}, 404
     with get_db() as conn:
         state = get_cosmetic_state(conn, g.visitor_id)
-        if state["xp"] < item["threshold"]:
+        is_admin = (g.authenticated_user.get("username") or "").casefold() == "shloke"
+        if not is_admin and state["xp"] < item["threshold"]:
             return {"error": f"Unlock this at {item['threshold']:,} lifetime XP."}, 403
         conn.execute(
             f"UPDATE visitor_cosmetics SET {column} = ?, updated_at = ? WHERE visitor_id = ?",
