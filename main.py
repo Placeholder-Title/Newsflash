@@ -29,10 +29,12 @@ FETCH_INTERVAL_MINUTES = int(os.environ.get("RSS_INTERVAL_MINUTES", "30"))
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
 ARTICLES_PER_EDITION = 25
 # Small batches keep structured responses comfortably below the output limit.
+SCREENING_BATCH_SIZE = 20
+MAX_SCREENING_PER_CYCLE = 1000
 SCORING_BATCH_SIZE = 5
 MAX_SCORING_PER_CYCLE = 150
-# Persistent per-India-calendar-day cap across worker cycles and restarts.
-MAX_DAILY_SCORING_ARTICLES = max(0, int(os.environ.get("MAX_DAILY_SCORING_ARTICLES", "150")))
+MAX_DAILY_AI_INPUT_TOKENS = max(100_000, int(os.environ.get("MAX_DAILY_AI_INPUT_TOKENS", "1000000")))
+MAX_DAILY_AI_OUTPUT_TOKENS = max(10_000, int(os.environ.get("MAX_DAILY_AI_OUTPUT_TOKENS", "100000")))
 SELECTION_POOL_SIZE = 150
 SCORING_RETRY_BASE_MINUTES = 10
 SCORING_RETRY_MAX_MINUTES = 240
@@ -66,6 +68,10 @@ ARTICLE_SCORE_SCHEMA = {
     "required": ["articles"],
     "additionalProperties": False,
 }
+
+SCREENING_SCHEMA = {"type":"object","properties":{"articles":{"type":"array","items":{
+"type":"object","properties":{"id":{"type":"integer"},"priority":{"type":"integer","minimum":1,"maximum":10}},
+"required":["id","priority"],"additionalProperties":False}}},"required":["articles"],"additionalProperties":False}
 
 EDITION_SCHEMA = {
     "type": "object",
@@ -188,6 +194,10 @@ def initialise_database(conn: sqlite3.Connection) -> None:
         );
     """)
 
+    usage_columns = {row["name"] for row in conn.execute("PRAGMA table_info(ai_scoring_daily_usage)")}
+    for name in ("reserved_input_tokens", "reserved_output_tokens"):
+        if name not in usage_columns:
+            conn.execute(f"ALTER TABLE ai_scoring_daily_usage ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0")
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(articles)")}
     additions = {
         "ai_interest": "REAL",
@@ -201,6 +211,10 @@ def initialise_database(conn: sqlite3.Connection) -> None:
         "ai_scored_at": "TEXT",
         "ai_score_attempts": "INTEGER NOT NULL DEFAULT 0",
         "ai_score_retry_after": "TEXT",
+        "ai_screen_score": "REAL",
+        "ai_screened_at": "TEXT",
+        "ai_screen_attempts": "INTEGER NOT NULL DEFAULT 0",
+        "ai_screen_retry_after": "TEXT",
     }
     for name, sql_type in additions.items():
         if name not in columns:
@@ -359,10 +373,11 @@ def call_json(
     schema_name: str,
     max_output_tokens: int = 3000,
     usage_callback=None,
+    model: str | None = None,
 ) -> dict:
     """Request schema-constrained JSON and reject incomplete responses."""
     response = client.responses.create(
-        model=MODEL,
+        model=model or MODEL,
         input=prompt,
         text={"format": {
             "type": "json_schema",
@@ -389,249 +404,159 @@ def call_json(
     return extract_json(output_text)
 
 
-def daily_scoring_usage(conn: sqlite3.Connection, usage_date: str) -> dict:
-    row = conn.execute(
-        """SELECT articles_attempted, input_tokens, output_tokens, cached_input_tokens
-           FROM ai_scoring_daily_usage WHERE usage_date = ?""",
-        (usage_date,),
-    ).fetchone()
-    if not row:
-        return {
-            "articles_attempted": 0,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "cached_input_tokens": 0,
-        }
-    return dict(row)
+def daily_scoring_usage(conn: sqlite3.Connection, day: str) -> dict:
+    row=conn.execute("""SELECT input_tokens,output_tokens,cached_input_tokens,
+        COALESCE(reserved_input_tokens,0) AS reserved_input_tokens,
+        COALESCE(reserved_output_tokens,0) AS reserved_output_tokens
+        FROM ai_scoring_daily_usage WHERE usage_date=?""",(day,)).fetchone()
+    return dict(row) if row else {"input_tokens":0,"output_tokens":0,"cached_input_tokens":0,
+        "reserved_input_tokens":0,"reserved_output_tokens":0}
 
 
-def reserve_daily_scoring_budget(
-    conn: sqlite3.Connection, usage_date: str, requested_articles: int
-) -> int:
-    """Atomically reserve article slots; failed API attempts still consume the budget."""
-    if requested_articles <= 0 or MAX_DAILY_SCORING_ARTICLES <= 0:
-        return 0
+def reserve_token_budget(conn: sqlite3.Connection, day: str, ri: int, ro: int) -> bool:
     try:
-        conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute(
-            "SELECT articles_attempted FROM ai_scoring_daily_usage WHERE usage_date = ?",
-            (usage_date,),
-        ).fetchone()
-        attempted = int(row["articles_attempted"]) if row else 0
-        reserved = min(requested_articles, max(0, MAX_DAILY_SCORING_ARTICLES - attempted))
-        if reserved:
-            conn.execute("""
-                INSERT INTO ai_scoring_daily_usage
-                    (usage_date, articles_attempted, updated_at)
-                VALUES (?, ?, ?)
+        conn.execute("BEGIN IMMEDIATE"); u=daily_scoring_usage(conn,day)
+        ok=(u["input_tokens"]+u["reserved_input_tokens"]+ri<=MAX_DAILY_AI_INPUT_TOKENS
+            and u["output_tokens"]+u["reserved_output_tokens"]+ro<=MAX_DAILY_AI_OUTPUT_TOKENS)
+        if ok:
+            conn.execute("""INSERT INTO ai_scoring_daily_usage
+                (usage_date,reserved_input_tokens,reserved_output_tokens,updated_at) VALUES (?,?,?,?)
                 ON CONFLICT(usage_date) DO UPDATE SET
-                    articles_attempted = articles_attempted + excluded.articles_attempted,
-                    updated_at = excluded.updated_at
-            """, (usage_date, reserved, iso_utc()))
-        conn.commit()
-        return reserved
+                reserved_input_tokens=reserved_input_tokens+excluded.reserved_input_tokens,
+                reserved_output_tokens=reserved_output_tokens+excluded.reserved_output_tokens,
+                updated_at=excluded.updated_at""",(day,ri,ro,iso_utc()))
+        conn.commit(); return ok
     except Exception:
-        conn.rollback()
-        raise
+        conn.rollback(); raise
 
 
-def record_scoring_usage(conn: sqlite3.Connection, usage_date: str, usage) -> None:
-    if usage is None:
-        return
-    input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
-    output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
-    input_details = getattr(usage, "input_tokens_details", None)
-    cached_tokens = int(getattr(input_details, "cached_tokens", 0) or 0)
+def record_scoring_usage(conn: sqlite3.Connection, day: str, usage, ri: int = 0, ro: int = 0) -> None:
+    if usage is None: return
+    it=int(getattr(usage,"input_tokens",0) or 0); ot=int(getattr(usage,"output_tokens",0) or 0)
+    details=getattr(usage,"input_tokens_details",None); cached=int(getattr(details,"cached_tokens",0) or 0)
     with conn:
-        conn.execute("""
-            UPDATE ai_scoring_daily_usage
-            SET input_tokens = input_tokens + ?,
-                output_tokens = output_tokens + ?,
-                cached_input_tokens = cached_input_tokens + ?,
-                updated_at = ?
-            WHERE usage_date = ?
-        """, (input_tokens, output_tokens, cached_tokens, iso_utc(), usage_date))
+        conn.execute("""UPDATE ai_scoring_daily_usage SET input_tokens=input_tokens+?,
+            output_tokens=output_tokens+?,cached_input_tokens=cached_input_tokens+?,
+            reserved_input_tokens=MAX(0,reserved_input_tokens-?),
+            reserved_output_tokens=MAX(0,reserved_output_tokens-?),updated_at=? WHERE usage_date=?""",
+            (it,ot,cached,ri,ro,iso_utc(),day))
 
 
-def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE) -> int:
-    # Stop scoring after publication and enforce a persistent daily cap before publication.
-    edition_date = datetime.now(TIMEZONE).date().isoformat()
-    if edition_exists(conn, edition_date):
-        logging.info(
-            "Edition %s is already published; skipping all AI scoring until tomorrow.",
-            edition_date,
-        )
-        return 0
-
-    usage_before = daily_scoring_usage(conn, edition_date)
-    remaining = max(
-        0, MAX_DAILY_SCORING_ARTICLES - usage_before["articles_attempted"]
-    )
-    effective_limit = min(max(0, limit), remaining)
-    logging.info(
-        "Daily AI scoring budget | date=%s | used=%d/%d articles | remaining=%d",
-        edition_date, usage_before["articles_attempted"],
-        MAX_DAILY_SCORING_ARTICLES, remaining,
-    )
-    if effective_limit <= 0:
-        logging.info("Daily AI scoring budget exhausted; RSS ingestion will continue without scoring.")
-        return 0
-
-    now = iso_utc()
-    rows = conn.execute("""
-        SELECT a.id, a.title, a.summary, a.published_at,
-               GROUP_CONCAT(DISTINCT s.name) AS source_names,
-               GROUP_CONCAT(DISTINCT s.category) AS source_categories
-        FROM articles a
-        LEFT JOIN article_sources x ON x.article_id = a.id
-        LEFT JOIN sources s ON s.id = x.source_id
-        WHERE a.ai_scored_at IS NULL
-          AND a.first_seen_at >= ?
-          AND (a.ai_score_retry_after IS NULL OR a.ai_score_retry_after <= ?)
-        GROUP BY a.id
-        ORDER BY a.first_seen_at DESC
-        LIMIT ?
-    """, (iso_utc(now_utc() - timedelta(hours=36)), now, effective_limit)).fetchall()
-
-    if not rows:
-        logging.info("No unscored articles are currently eligible for scoring.")
-        return 0
-
-    client = get_openai_client()
-    scored = 0
-    for start in range(0, len(rows), SCORING_BATCH_SIZE):
-        batch = rows[start:start + SCORING_BATCH_SIZE]
-        reserved = reserve_daily_scoring_budget(conn, edition_date, len(batch))
-        if reserved <= 0:
-            logging.info("Daily AI scoring budget exhausted while processing batches.")
-            break
-        # Another worker could have reserved the remaining slots between selection and here.
-        batch = batch[:reserved]
-        payload = [{
-            "id": row["id"],
-            "title": row["title"],
-            "summary": (row["summary"] or "")[:1800],
-            "published_at": row["published_at"],
-            "sources": row["source_names"] or "Unknown",
-            "categories": row["source_categories"] or "general",
-        } for row in batch]
-
-        prompt = f"""
-You are the editorial evaluator for NEWSFLASH, a daily news discovery site.
-Evaluate each article using only the supplied headline, summary and source metadata.
-Do not reward sensationalism, outrage, celebrity gossip or clickbait.
-NEWSFLASH values stories that are genuinely interesting, consequential, surprising,
-underreported, useful, or help readers understand the world. Include serious news,
-science, technology, culture, environment, and unusual overlooked stories.
-Do not penalise a story merely because it is from India or a less globally famous outlet.
-Assign exactly one primary category from this controlled list:
-Nature (wildlife, environment, conservation, climate and ecosystems);
-Science (research and scientific discoveries, excluding primarily tech products);
-Technology (AI, computing, gadgets, engineering and digital platforms);
-Foreign Affairs (international relations, diplomacy, conflicts and geopolitics);
-India (Indian domestic politics, society, policy and events);
-Business (companies, markets, jobs, trade and economics);
-Health (medicine, healthcare and public health);
-Art & Culture (art, books, film, music, heritage and cultural events);
-Oddities (genuinely unusual, quirky or unexpected stories that do not fit better elsewhere);
-General (only when none of the above categories reasonably applies).
-Choose the most specific category. Use the exact spelling and capitalisation.
-
-Score interest, novelty and significance as integers from 1 (low) to 10 (high).
-Include exactly one result for every supplied article ID, and do not invent IDs.
-Write a concise internal editorial reason of at most 18 words.
-Write a neutral, factual reader-facing summary in two short sentences, at most 45 words total.
-Write exactly two concise lines explaining why the story matters, separated by a newline.
-Use only the supplied headline and RSS summary. If information is insufficient, be cautious;
-do not guess details, causes, numbers, quotes, locations or outcomes. Do not repeat the headline verbatim.
-
-Articles:
-{json.dumps(payload, ensure_ascii=False)}
-"""
+def screen_unscored_articles(conn: sqlite3.Connection, force: bool = False) -> int:
+    day=datetime.now(TIMEZONE).date().isoformat()
+    if edition_exists(conn,day) and not force: return 0
+    rows=conn.execute("""SELECT a.id,a.title,a.summary,a.published_at,
+        GROUP_CONCAT(DISTINCT s.name) AS source_names,GROUP_CONCAT(DISTINCT s.category) AS source_categories
+        FROM articles a LEFT JOIN article_sources x ON x.article_id=a.id
+        LEFT JOIN sources s ON s.id=x.source_id
+        WHERE a.ai_screened_at IS NULL AND a.first_seen_at>=?
+        AND (a.ai_screen_retry_after IS NULL OR a.ai_screen_retry_after<=?)
+        GROUP BY a.id ORDER BY a.first_seen_at DESC LIMIT ?""",
+        (iso_utc(now_utc()-timedelta(hours=36)),iso_utc(),MAX_SCREENING_PER_CYCLE)).fetchall()
+    if not rows: return 0
+    client=get_openai_client(); count=0
+    for pos in range(0,len(rows),SCREENING_BATCH_SIZE):
+        batch=rows[pos:pos+SCREENING_BATCH_SIZE]
+        payload=[{"id":r["id"],"headline":r["title"],"snippet":(r["summary"] or "")[:420],
+            "source":r["source_names"] or "Unknown","category":r["source_categories"] or "general"} for r in batch]
+        prompt=f"""You are NEWSFLASH's first-pass editorial screener. Rank stories for a high-quality daily edition.
+Prioritise public significance, discovery, novelty, strong reporting, science, technology, environment,
+international affairs, India, culture and overlooked stories. Reject clickbait, outrage, sensationalism,
+celebrity gossip and repetition. Do not favour a publisher merely because it appears often. Use only supplied text.
+Give every ID one priority integer from 1 (low value) to 10 (exceptional). Return exactly one result per ID.
+Stories: {json.dumps(payload,ensure_ascii=False)}"""
+        ri=max(1200,(len(prompt)+3)//4); ro=max(200,len(batch)*18)
+        if not reserve_token_budget(conn,day,ri,ro):
+            logging.warning("Daily AI token budget reached during screening."); break
         try:
-            result = call_json(
-                client, prompt,
-                schema=ARTICLE_SCORE_SCHEMA,
-                schema_name="newsflash_article_scores",
-                max_output_tokens=2500,
-                usage_callback=lambda usage: record_scoring_usage(conn, edition_date, usage),
-            )
-            items = result.get("articles")
-            if not isinstance(items, list) or len(items) != len(batch):
-                raise ValueError(f"Expected {len(batch)} article results; received invalid count.")
-
-            returned = {}
-            for item in items:
-                article_id = int(item["id"])
-                if article_id in returned:
-                    raise ValueError(f"Duplicate article ID returned: {article_id}")
-                returned[article_id] = item
-            expected_ids = {row["id"] for row in batch}
-            if set(returned) != expected_ids:
-                raise ValueError(
-                    f"Returned IDs do not match batch; missing={sorted(expected_ids-set(returned))}, "
-                    f"unexpected={sorted(set(returned)-expected_ids)}"
-                )
-
-            # Validate the whole batch before saving any results.
-            validated = {}
-            for row in batch:
-                item = returned[row["id"]]
-                scores = [int(item["interest"]), int(item["novelty"]), int(item["significance"])]
-                if any(value < 1 or value > 10 for value in scores):
-                    raise ValueError(f"Invalid score for article {row['id']}.")
-                validated[row["id"]] = (item, scores)
-
+            result=call_json(client,prompt,SCREENING_SCHEMA,"newsflash_article_screen",max_output_tokens=700,
+                usage_callback=lambda usage,ri=ri,ro=ro:record_scoring_usage(conn,day,usage,ri,ro))
+            found={int(x["id"]):int(x["priority"]) for x in result.get("articles",[])}
+            if set(found)!={r["id"] for r in batch} or any(v<1 or v>10 for v in found.values()):
+                raise ValueError("Screening response did not match IDs or priority range.")
             with conn:
-                for row in batch:
-                    item, scores = validated[row["id"]]
-                    interest, novelty, significance = scores
-                    score = round(interest * 0.50 + novelty * 0.30 + significance * 0.20, 2)
-                    conn.execute("""
-                        UPDATE articles
-                        SET ai_interest=?, ai_novelty=?, ai_significance=?,
-                            ai_score=?, ai_category=?, ai_reason=?,
-                            ai_summary=?, ai_why_important=?, ai_scored_at=?,
-                            ai_score_retry_after=NULL
-                        WHERE id=? AND ai_scored_at IS NULL
-                    """, (
-                        interest, novelty, significance, score,
-                        str(item.get("category") or "general")[:40],
-                        str(item.get("reason") or "")[:300],
-                        str(item.get("summary") or "")[:500],
-                        str(item.get("why_important") or "")[:500],
-                        iso_utc(), row["id"],
-                    ))
-                    scored += 1
-            logging.info("AI scored %d/%d articles in batch", len(batch), len(batch))
-
+                for r in batch:
+                    conn.execute("""UPDATE articles SET ai_screen_score=?,ai_screened_at=?,ai_screen_retry_after=NULL
+                        WHERE id=? AND ai_screened_at IS NULL""",(found[r["id"]],iso_utc(),r["id"]))
+                    count+=1
+            logging.info("Screened %d articles",len(batch))
         except Exception:
-            logging.exception("AI scoring batch failed; reserved article slots remain consumed")
-            failed_at = now_utc()
+            logging.exception("Screening batch failed; reservation retained")
             with conn:
-                for row in batch:
-                    current = conn.execute(
-                        "SELECT ai_score_attempts FROM articles WHERE id=?", (row["id"],)
-                    ).fetchone()
-                    attempts = (current["ai_score_attempts"] or 0) + 1
-                    delay = min(
-                        SCORING_RETRY_MAX_MINUTES,
-                        SCORING_RETRY_BASE_MINUTES * (2 ** min(attempts - 1, 5)),
-                    )
-                    conn.execute("""
-                        UPDATE articles SET ai_score_attempts=?, ai_score_retry_after=?
-                        WHERE id=? AND ai_scored_at IS NULL
-                    """, (attempts, iso_utc(failed_at + timedelta(minutes=delay)), row["id"]))
+                for r in batch:
+                    old=conn.execute("SELECT ai_screen_attempts FROM articles WHERE id=?",(r["id"],)).fetchone()
+                    tries=(old["ai_screen_attempts"] or 0)+1
+                    conn.execute("UPDATE articles SET ai_screen_attempts=?,ai_screen_retry_after=? WHERE id=?",
+                        (tries,iso_utc(now_utc()+timedelta(minutes=min(240,10*2**min(tries-1,5)))),r["id"]))
+    logging.info("Broad screening completed: %d of %d",count,len(rows)); return count
 
-    usage_after = daily_scoring_usage(conn, edition_date)
-    logging.info(
-        "AI scoring daily totals | scored_this_cycle=%d | attempted_today=%d/%d "
-        "| remaining=%d | input_tokens=%d | cached_input_tokens=%d | output_tokens=%d",
-        scored, usage_after["articles_attempted"], MAX_DAILY_SCORING_ARTICLES,
-        max(0, MAX_DAILY_SCORING_ARTICLES - usage_after["articles_attempted"]),
-        usage_after["input_tokens"], usage_after["cached_input_tokens"],
-        usage_after["output_tokens"],
-    )
+
+def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE,
+                            force: bool = False) -> int:
+    day=datetime.now(TIMEZONE).date().isoformat()
+    if edition_exists(conn,day) and not force: return 0
+    screened=screen_unscored_articles(conn,force=force)
+    logging.info("Broad screening added %d articles",screened)
+    rows=conn.execute("""SELECT a.id,a.title,a.summary,a.published_at,a.ai_screen_score,
+        GROUP_CONCAT(DISTINCT s.name) AS source_names,GROUP_CONCAT(DISTINCT s.category) AS source_categories
+        FROM articles a LEFT JOIN article_sources x ON x.article_id=a.id LEFT JOIN sources s ON s.id=x.source_id
+        WHERE a.ai_scored_at IS NULL AND a.ai_screened_at IS NOT NULL
+        AND (a.ai_score_retry_after IS NULL OR a.ai_score_retry_after<=?)
+        GROUP BY a.id ORDER BY a.ai_screen_score DESC,a.first_seen_at DESC LIMIT ?""",
+        (iso_utc(),max(0,limit))).fetchall()
+    if not rows: logging.info("No screened finalists await detailed scoring."); return 0
+    client=get_openai_client(); scored=0
+    for pos in range(0,len(rows),SCORING_BATCH_SIZE):
+        batch=rows[pos:pos+SCORING_BATCH_SIZE]
+        payload=[{"id":r["id"],"title":r["title"],"summary":(r["summary"] or "")[:1800],
+            "published_at":r["published_at"],"sources":r["source_names"] or "Unknown",
+            "categories":r["source_categories"] or "general","screen_priority":r["ai_screen_score"]} for r in batch]
+        prompt=f"""You are NEWSFLASH's detailed editorial evaluator. Use only each headline, RSS summary and source metadata.
+Value genuine interest, consequence, novelty, underreporting and usefulness. Reject sensationalism, outrage,
+celebrity gossip and clickbait. Do not penalise Indian or less famous outlets.
+Assign one category: Nature, Science, Technology, Foreign Affairs, India, Business, Health, Art & Culture, Oddities, General.
+Score interest, novelty and significance as integers 1-10. Include exactly one result per ID.
+Write an editorial reason (max 18 words), neutral factual summary (two short sentences, max 45 words),
+and exactly two concise why-important lines separated by newline. Never guess missing facts.
+Articles: {json.dumps(payload,ensure_ascii=False)}"""
+        ri=max(1800,(len(prompt)+3)//4); ro=max(900,len(batch)*220)
+        if not reserve_token_budget(conn,day,ri,ro):
+            logging.warning("Daily token budget reached during deep scoring; candidates queued."); break
+        try:
+            result=call_json(client,prompt,ARTICLE_SCORE_SCHEMA,"newsflash_article_scores",max_output_tokens=2500,
+                usage_callback=lambda usage,ri=ri,ro=ro:record_scoring_usage(conn,day,usage,ri,ro))
+            items=result.get("articles")
+            if not isinstance(items,list) or len(items)!=len(batch): raise ValueError("Wrong detailed result count.")
+            byid={int(x["id"]):x for x in items}
+            if set(byid)!={r["id"] for r in batch}: raise ValueError("Unexpected detailed IDs.")
+            for r in batch:
+                vals=[int(byid[r["id"]][k]) for k in ("interest","novelty","significance")]
+                if any(v<1 or v>10 for v in vals): raise ValueError("Score out of range.")
+            with conn:
+                for r in batch:
+                    x=byid[r["id"]]; interest,novelty,significance=[int(x[k]) for k in ("interest","novelty","significance")]
+                    score=round(interest*.5+novelty*.3+significance*.2,2)
+                    conn.execute("""UPDATE articles SET ai_interest=?,ai_novelty=?,ai_significance=?,ai_score=?,
+                        ai_category=?,ai_reason=?,ai_summary=?,ai_why_important=?,ai_scored_at=?,ai_score_retry_after=NULL
+                        WHERE id=? AND ai_scored_at IS NULL""",
+                        (interest,novelty,significance,score,str(x.get("category") or "General")[:40],
+                         str(x.get("reason") or "")[:300],str(x.get("summary") or "")[:500],
+                         str(x.get("why_important") or "")[:500],iso_utc(),r["id"]))
+                    scored+=1
+            logging.info("Deep-scored %d articles",len(batch))
+        except Exception:
+            logging.exception("Deep-scoring batch failed; reservation retained")
+            with conn:
+                for r in batch:
+                    old=conn.execute("SELECT ai_score_attempts FROM articles WHERE id=?",(r["id"],)).fetchone()
+                    tries=(old["ai_score_attempts"] or 0)+1
+                    delay=min(SCORING_RETRY_MAX_MINUTES,SCORING_RETRY_BASE_MINUTES*2**min(tries-1,5))
+                    conn.execute("UPDATE articles SET ai_score_attempts=?,ai_score_retry_after=? WHERE id=?",
+                        (tries,iso_utc(now_utc()+timedelta(minutes=delay)),r["id"]))
+    u=daily_scoring_usage(conn,day)
+    logging.info("AI tokens used/reserved: input %d/%d; output %d/%d; deep-scored %d",
+        u["input_tokens"]+u["reserved_input_tokens"],MAX_DAILY_AI_INPUT_TOKENS,
+        u["output_tokens"]+u["reserved_output_tokens"],MAX_DAILY_AI_OUTPUT_TOKENS,scored)
     return scored
 
 
@@ -730,14 +655,14 @@ Candidates:
     } for article_id in chosen]
 
 
-def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None = None) -> bool:
+def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None = None, replace_existing: bool = False) -> bool:
     now_local = now_local or datetime.now(TIMEZONE)
     edition_date = now_local.date().isoformat()
 
     existing = conn.execute(
         "SELECT id FROM editions WHERE edition_date = ?", (edition_date,)
     ).fetchone()
-    if existing:
+    if existing and not replace_existing:
         logging.info("Edition %s already exists; skipping", edition_date)
         return True
 
@@ -746,6 +671,8 @@ def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None =
     # Insert the edition and all 25 articles atomically. A failure leaves no partial edition.
     try:
         conn.execute("BEGIN IMMEDIATE")
+        if existing:
+            conn.execute("DELETE FROM editions WHERE id = ?", (existing["id"],))
         cursor = conn.execute(
             "INSERT INTO editions (edition_date, created_at, model) VALUES (?, ?, ?)",
             (edition_date, iso_utc(), MODEL),
@@ -881,8 +808,11 @@ def main() -> int:
             run_cycle(conn)
             return 0
         if args.publish_now:
-            score_unscored_articles(conn)
-            publish_daily_edition(conn)
+            fetch_once(conn, load_sources())
+            screen_unscored_articles(conn, force=True)
+            score_unscored_articles(conn, force=True)
+            publish_daily_edition(conn, replace_existing=True)
+            show_edition(conn, datetime.now(TIMEZONE).date().isoformat())
             return 0
         # Default to the worker so the deployment start command can simply run main.py.
         run_worker(conn, args.interval)
