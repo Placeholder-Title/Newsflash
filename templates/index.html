@@ -544,7 +544,7 @@ updateHomeStats();
             return selected ? Number(selected.value) : -1;
         });
         if (answers.some(answer => answer < 0)) {
-            alert("Answer all three questions first!");
+            alert("Answer every question first!");
             return;
         }
         const button = document.getElementById("quiz-submit");
