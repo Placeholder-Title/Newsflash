@@ -465,7 +465,7 @@ international affairs, India, culture and overlooked stories. Reject clickbait, 
 celebrity gossip and repetition. Do not favour a publisher merely because it appears often. Use only supplied text.
 Give every ID one priority integer from 1 (low value) to 10 (exceptional). Return exactly one result per ID.
 Stories: {json.dumps(payload,ensure_ascii=False)}"""
-        ri=max(1200,(len(prompt)+3)//4); ro=max(200,len(batch)*18)
+        ri=max(1500,(len(prompt)+2)//3); ro=700
         if not reserve_token_budget(conn,day,ri,ro):
             logging.warning("Daily AI token budget reached during screening."); break
         try:
@@ -519,7 +519,7 @@ Score interest, novelty and significance as integers 1-10. Include exactly one r
 Write an editorial reason (max 18 words), neutral factual summary (two short sentences, max 45 words),
 and exactly two concise why-important lines separated by newline. Never guess missing facts.
 Articles: {json.dumps(payload,ensure_ascii=False)}"""
-        ri=max(1800,(len(prompt)+3)//4); ro=max(900,len(batch)*220)
+        ri=max(2200,(len(prompt)+2)//3); ro=2500
         if not reserve_token_budget(conn,day,ri,ro):
             logging.warning("Daily token budget reached during deep scoring; candidates queued."); break
         try:
