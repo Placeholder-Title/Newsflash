@@ -56,7 +56,7 @@
 <p class="cosmetic-section-description">Each nameplate changes the entire background of your leaderboard row, with a matching readable text colour.</p>
 <div class="cosmetic-grid">
 {% for item in catalog.nameplates %}
-{% set unlocked = xp >= item.threshold %}
+{% set unlocked = is_admin or xp >= item.threshold %}
 {% set equipped_id = equipped.nameplate_id %}
 <article class="cosmetic-item {{ 'is-locked' if not unlocked else '' }} {{ 'is-equipped' if equipped_id == item.id else '' }}"
  data-item="{{ item.id }}" data-name="{{ item.name }}" data-background="{{ item.background }}"
