@@ -2563,7 +2563,7 @@ def article_quiz(article_id):
             abort(404)
 
         cached = conn.execute(
-            "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = 2",
+            "SELECT quiz_json FROM article_quizzes WHERE article_id = ? AND quiz_version = 3",
             (article_id,),
         ).fetchone()
 
@@ -2642,7 +2642,7 @@ def article_quiz(article_id):
                 "type": "object",
                 "properties": {
                     "questions": {
-                        "type": "array", "minItems": 3, "maxItems": 3,
+                        "type": "array", "minItems": 1, "maxItems": 3,
                         "items": {
                             "type": "object",
                             "properties": {
@@ -2695,41 +2695,41 @@ def article_quiz(article_id):
                         favor_recall=True,
                     )
 
-                # Use the article material already stored by the RSS/edition
-                # pipeline when the publisher blocks scraping or serves an
-                # extraction-hostile page. Never fall back to the headline alone.
-                if not article_text or len(article_text.strip()) < 200:
-                    stored_parts = [
-                        article["summary"] or "",
-                        article["ai_summary"] or "",
-                        article["ai_why_important"] or "",
-                    ]
-                    stored_text = "\n\n".join(
-                        part.strip() for part in stored_parts if part and part.strip()
-                    )
-                    if len(stored_text) > len(article_text or ""):
-                        article_text = stored_text
+                # Compare publisher extraction with all stored RSS/AI article text,
+                # and use whichever contains more material. This also helps when a
+                # publisher returns a short fragment instead of the full story.
+                stored_parts = [
+                    article["summary"] or "",
+                    article["ai_summary"] or "",
+                    article["ai_why_important"] or "",
+                ]
+                stored_text = "\n\n".join(
+                    part.strip() for part in stored_parts if part and part.strip()
+                )
+                if len(stored_text) > len(article_text or ""):
+                    article_text = stored_text
 
-                # Do not impose an arbitrary 900-character gate: some legitimate
-                # stories are brief, and many RSS feeds provide concise but useful
-                # reporting. The prompt requires every question to be grounded in
-                # the available text rather than inventing missing detail.
-                if not article_text or len(article_text.strip()) < 120:
+                # Very short stories should receive a shorter quiz, not be forced
+                # into three questions that the source cannot fairly support.
+                if not article_text or len(article_text.strip()) < 80:
                     raise RuntimeError(
-                        "The publisher and RSS feed did not provide enough article "
-                        "text to make even one reliable question."
+                        "The publisher and RSS feed did not provide enough source "
+                        "material to make even one reliable question."
                     )
 
-                # Keep enough of the actual story for detail-based questions without
-                # sending an unnecessarily large page to the model.
+                # Scale quiz length to the amount of usable reporting.
                 source_text = article_text.strip()[:12000]
+                source_length = len(source_text)
+                question_count = 1 if source_length < 350 else 2 if source_length < 900 else 3
+                schema["properties"]["questions"]["minItems"] = question_count
+                schema["properties"]["questions"]["maxItems"] = question_count
                 response = client.responses.create(
                     model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
                     input=(
                         "You are writing a challenging reading-comprehension quiz for NEWSFLASH. "
-                        "The reader must have read the article carefully to answer. Create exactly "
-                        "three multiple-choice questions, each testing a different concrete detail "
-                        "or relationship stated in the article.\n\n"
+                        "The reader must have read the article carefully to answer. "
+                        f"Create exactly {question_count} multiple-choice question(s), each testing "
+                        "a concrete detail or relationship stated in the article.\n\n"
                         "STRICT RULES:\n"
                         "- Use the article body as the sole factual source. The headline is context "
                         "only: no answer may be guessed from the headline, general knowledge, or "
@@ -2747,8 +2747,9 @@ def article_quiz(article_id):
                         "- Spread correct answers across different option positions.\n"
                         "- Explanations must point to the relevant detail in the article, not "
                         "repeat the question.\n"
-                        "- If the article does not contain enough distinct concrete details for "
-                        "three fair questions, create the best three available without guessing.\n\n"
+                        f"- Create exactly {question_count} fair question(s). For a short article, "
+                        "focus on its strongest reported detail rather than inventing extra "
+                        "questions or relying on outside knowledge.\n\n"
                         f"Headline (context only): {article['title']}\n\n"
                         f"FULL ARTICLE TEXT:\n{source_text}"
                     ),
