@@ -91,7 +91,7 @@
                         aria-label="{{ achievement.display_name }}. {{ achievement.display_description }}"
                         data-achievement-sticker
                         data-achievement-id="{{ achievement.id }}"
-                        data-achievement-locked="{{ 'true' if not achievement.unlocked else 'false' }}>
+                        data-achievement-locked="{{ 'true' if not achievement.unlocked else 'false' }}">
                     <span class="achievement-sticker-art" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><use href="#achievement-icon-{{ achievement.icon }}"></use></svg>
                     </span>
