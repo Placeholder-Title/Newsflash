@@ -124,8 +124,8 @@ def extract_article_text(url, browser=None):
     # Browser rendering is only for pages that already returned HTTP 200 but
     # contain too little extractable text, typically because the article body
     # is rendered client-side. It is not used to retry 401/403/429 responses.
-    browser_instance = browser.get() if browser is not None else None
-    if browser_instance is not None and len(article_text) < 900:
+    browser_instance = browser.get() if browser is not None and len(article_text) < 900 else None
+    if browser_instance is not None:
         page = None
         try:
             page = browser_instance.new_page()
