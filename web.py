@@ -12,7 +12,7 @@ import trafilatura
 import random
 from openai import OpenAI
 from achievements import ACHIEVEMENTS
-from quiz_engine import browser_session, generate_article_quiz, QUIZ_VERSION
+from quiz_engine import generate_article_quiz, QUIZ_VERSION
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
@@ -2634,8 +2634,9 @@ def article_quiz(article_id):
             quiz = json.loads(cached["quiz_json"])
         else:
             try:
-                with browser_session() as browser:
-                    quiz = generate_article_quiz(conn, article, browser=browser)
+                # On-demand fallback stays lightweight; Chromium is reserved for
+                # the background edition pre-generation worker.
+                quiz = generate_article_quiz(conn, article)
             except Exception:
                 app.logger.exception("Could not generate article quiz for %s", article_id)
                 return {"error": "We couldn't make this quiz right now. Please try again later."}, 503

@@ -46,44 +46,57 @@ def _extract(html):
     return (text or "").strip()
 
 
-@contextmanager
-def browser_session():
-    """One short-lived headless browser for a batch; never runs in the web server."""
-    if os.environ.get("QUIZ_BROWSER_ENABLED", "true").lower() not in {"1", "true", "yes"}:
-        yield None
-        return
+class LazyBrowserSession:
+    """Launch Chromium only when an accessible page needs JavaScript rendering."""
 
-    playwright = None
-    browser = None
-    try:
-        from playwright.sync_api import sync_playwright
-        playwright = sync_playwright().start()
-        browser = playwright.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage"],
-        )
-    except Exception:
-        logging.exception("Headless browser unavailable; using normal HTML extraction only")
-        if playwright is not None:
+    def __init__(self):
+        self.playwright = None
+        self.browser = None
+        self.started = False
+
+    def get(self):
+        if self.started:
+            return self.browser
+        self.started = True
+        if os.environ.get("QUIZ_BROWSER_ENABLED", "true").lower() not in {"1", "true", "yes"}:
+            return None
+        try:
+            from playwright.sync_api import sync_playwright
+            self.playwright = sync_playwright().start()
+            self.browser = self.playwright.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage"],
+            )
+            logging.info("Quiz browser session started on demand")
+            return self.browser
+        except Exception:
+            logging.exception("Headless browser unavailable; using normal HTML extraction only")
+            self.close()
+            return None
+
+    def close(self):
+        if self.browser is not None:
             try:
-                playwright.stop()
+                self.browser.close()
             except Exception:
                 pass
-        yield None
-        return
+            self.browser = None
+        if self.playwright is not None:
+            try:
+                self.playwright.stop()
+            except Exception:
+                pass
+            self.playwright = None
 
-    logging.info("Quiz browser session started")
+
+@contextmanager
+def browser_session():
+    """Lazy, single-browser session used only by the background edition worker."""
+    session = LazyBrowserSession()
     try:
-        yield browser
+        yield session
     finally:
-        try:
-            browser.close()
-        except Exception:
-            pass
-        try:
-            playwright.stop()
-        except Exception:
-            pass
+        session.close()
 
 
 def extract_article_text(url, browser=None):
@@ -111,10 +124,11 @@ def extract_article_text(url, browser=None):
     # Browser rendering is only for pages that already returned HTTP 200 but
     # contain too little extractable text, typically because the article body
     # is rendered client-side. It is not used to retry 401/403/429 responses.
-    if browser is not None and len(article_text) < 900:
+    browser_instance = browser.get() if browser is not None else None
+    if browser_instance is not None and len(article_text) < 900:
         page = None
         try:
-            page = browser.new_page()
+            page = browser_instance.new_page()
             navigation = page.goto(url, wait_until="domcontentloaded", timeout=25000)
             if navigation and navigation.status in (401, 403, 429):
                 raise PublisherAccessBlocked(
