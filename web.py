@@ -2633,36 +2633,6 @@ def article_quiz(article_id):
         if cached:
             quiz = json.loads(cached["quiz_json"])
         else:
-            api_key = os.environ.get("OPENAI_API_KEY")
-            if not api_key:
-                return {"error": "Quizzes are temporarily unavailable."}, 503
-            # Quiz generation has no per-user daily quota. Generated quizzes are
-            # cached per article, so repeat requests do not incur another model call.
-            client = OpenAI(api_key=api_key)
-            schema = {
-                "type": "object",
-                "properties": {
-                    "questions": {
-                        "type": "array", "minItems": 1, "maxItems": 3,
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "question": {"type": "string"},
-                                "options": {
-                                    "type": "array", "minItems": 4, "maxItems": 4,
-                                    "items": {"type": "string"}
-                                },
-                                "answer": {"type": "integer", "minimum": 0, "maximum": 3},
-                                "explanation": {"type": "string"}
-                            },
-                            "required": ["question", "options", "answer", "explanation"],
-                            "additionalProperties": False
-                        }
-                    }
-                },
-                "required": ["questions"],
-                "additionalProperties": False
-            }
             try:
                 with browser_session() as browser:
                     quiz = generate_article_quiz(conn, article, browser=browser)

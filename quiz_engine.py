@@ -49,11 +49,12 @@ def _extract(html):
 @contextmanager
 def browser_session():
     """One short-lived headless browser for a batch; never runs in the web server."""
-    playwright = None
-    browser = None
     if os.environ.get("QUIZ_BROWSER_ENABLED", "true").lower() not in {"1", "true", "yes"}:
         yield None
         return
+
+    playwright = None
+    browser = None
     try:
         from playwright.sync_api import sync_playwright
         playwright = sync_playwright().start()
@@ -61,22 +62,28 @@ def browser_session():
             headless=True,
             args=["--no-sandbox", "--disable-dev-shm-usage"],
         )
-        logging.info("Quiz browser session started")
-        yield browser
     except Exception:
         logging.exception("Headless browser unavailable; using normal HTML extraction only")
-        yield None
-    finally:
-        if browser is not None:
-            try:
-                browser.close()
-            except Exception:
-                pass
         if playwright is not None:
             try:
                 playwright.stop()
             except Exception:
                 pass
+        yield None
+        return
+
+    logging.info("Quiz browser session started")
+    try:
+        yield browser
+    finally:
+        try:
+            browser.close()
+        except Exception:
+            pass
+        try:
+            playwright.stop()
+        except Exception:
+            pass
 
 
 def extract_article_text(url, browser=None):
