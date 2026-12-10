@@ -135,7 +135,7 @@ ACHIEVEMENTS = [
     _a("the-grand-scholar", 150, "The Grand Scholar", "Quizzes", "Complete 500 article quizzes.", "graduation-cap", "quizzes", 500),
     _a("the-collectors-collector", 150, "The Collector's Collector", "Secret", "Unlock 90 other achievements.", "package-check", "unlocked_others", 90, secret=True, hint="A truly extraordinary collection is almost complete."),
     _a("newsflash-legend", 1000, "NEWSFLASH Legend", "Reading", "Read 10,000 unique articles.", "crown", "articles", 10000),
-    _a("rollin-around", 25, "Rollin' around", "Secret", "Enter the Konami Code. You know what you did.", "music-2", "konami_code", 1, secret=True, hint="Never gonna give you up. Never gonna let you down."),
+    _a("rollin-around", 25, "Rollin' around", "Secret", "Click this locked sticker five times. You know what you did.", "music-2", "manual", 1, secret=True, hint="A little persistence goes a long way."),
 ]
 
 assert len(ACHIEVEMENTS) == 101, f"Expected 101 achievements, got {len(ACHIEVEMENTS)}"
