@@ -2715,7 +2715,7 @@ def article_quiz(article_id):
                         article["ai_summary"] or "",
                         article["ai_why_important"] or "",
                     ]
-                    stored_text = "\\n\\n".join(
+                    stored_text = "\n\n".join(
                         part.strip() for part in stored_parts if part and part.strip()
                     )
                     if len(stored_text) >= 900:
