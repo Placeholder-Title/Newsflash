@@ -55,13 +55,12 @@ body {
     background-image:
         radial-gradient(
             circle,
-            rgba(190, 130, 70, 0.07) 1px,
+            rgba(190, 130, 70, 0.055) 1px,
             transparent 1.4px
         );
 
     background-size: 13px 13px;
 
-    /* Keep the base texture away from the decorative bursts. */
     mask-image:
         radial-gradient(ellipse 34rem 34rem at 4% 8%, transparent 0%, black 100%),
         radial-gradient(ellipse 27rem 27rem at 98% 28%, transparent 0%, black 100%),
@@ -69,6 +68,7 @@ body {
         radial-gradient(ellipse 25rem 25rem at 2% 92%, transparent 0%, black 100%);
 
     mask-composite: intersect;
+
     -webkit-mask-image:
         radial-gradient(ellipse 34rem 34rem at 4% 8%, transparent 0%, black 100%),
         radial-gradient(ellipse 27rem 27rem at 98% 28%, transparent 0%, black 100%),
@@ -78,19 +78,29 @@ body {
     -webkit-mask-composite: source-in;
 }
 
+/* Muted decorative Ben-Day dots */
 .background-dots::before {
     content: "";
     position: absolute;
     inset: -4%;
 
     background-image:
-        radial-gradient(
-            circle,
-            rgba(242, 139, 69, 0.25) 1.7px,
-            transparent 2px
-        );
+        radial-gradient(circle, rgba(242, 139, 69, 0.14) 1.7px, transparent 2px),
+        radial-gradient(circle, rgba(248, 205, 111, 0.16) 1.8px, transparent 2.1px),
+        radial-gradient(circle, rgba(226, 157, 91, 0.10) 1.5px, transparent 1.9px),
+        radial-gradient(circle, rgba(242, 139, 69, 0.09) 1.6px, transparent 2px);
 
-    background-size: 13px 13px;
+    background-size:
+        13px 13px,
+        15px 15px,
+        12px 12px,
+        14px 14px;
+
+    background-position:
+        0 0,
+        7px 5px,
+        3px 8px,
+        10px 2px;
 
     mask-image:
         radial-gradient(ellipse 34rem 34rem at 4% 8%, black 0%, transparent 100%),
@@ -108,13 +118,34 @@ body {
 
     -webkit-mask-composite: source-over;
 
-    opacity: 0.72;
+    opacity: 0.55;
+}
+
+/* Gentle fading in the top-right and bottom-left */
+.background-dots::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+
+    background:
+        radial-gradient(
+            ellipse 34rem 30rem at 100% 0%,
+            rgba(255, 247, 226, 0.65) 0%,
+            rgba(255, 247, 226, 0.25) 45%,
+            transparent 100%
+        ),
+        radial-gradient(
+            ellipse 34rem 30rem at 0% 100%,
+            rgba(255, 247, 226, 0.65) 0%,
+            rgba(255, 247, 226, 0.25) 45%,
+            transparent 100%
+        );
 }
 
 @media (max-width: 650px) {
     .background-dots::before {
         inset: -12%;
-        background-size: 13px 13px;
 
         mask-image:
             radial-gradient(ellipse 23rem 23rem at 0% 5%, black 0%, transparent 100%),
@@ -123,6 +154,14 @@ body {
         -webkit-mask-image:
             radial-gradient(ellipse 23rem 23rem at 0% 5%, black 0%, transparent 100%),
             radial-gradient(ellipse 22rem 22rem at 100% 65%, black 0%, transparent 100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .background-dots,
+    .background-dots::before,
+    .background-dots::after {
+        animation: none !important;
     }
 }
 
