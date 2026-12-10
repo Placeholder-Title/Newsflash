@@ -2635,19 +2635,8 @@ def article_quiz(article_id):
             api_key = os.environ.get("OPENAI_API_KEY")
             if not api_key:
                 return {"error": "Quizzes are temporarily unavailable."}, 503
-            today_ist = datetime.now(IST).date().isoformat()
-            usage = conn.execute(
-                "SELECT count FROM quiz_generation_usage WHERE visitor_id=? AND usage_date=?",
-                (g.visitor_id, today_ist),
-            ).fetchone()
-            if usage and usage["count"] >= 15:
-                return {"error": "You've reached today's quiz-generation limit. Try again tomorrow."}, 429
-            conn.execute(
-                """INSERT INTO quiz_generation_usage (visitor_id, usage_date, count)
-                   VALUES (?, ?, 1)
-                   ON CONFLICT(visitor_id, usage_date) DO UPDATE SET count=count+1""",
-                (g.visitor_id, today_ist),
-            )
+            # Quiz generation has no per-user daily quota. Generated quizzes are
+            # cached per article, so repeat requests do not incur another model call.
             client = OpenAI(api_key=api_key)
             schema = {
                 "type": "object",
@@ -2709,7 +2698,7 @@ def article_quiz(article_id):
                 # Use the article material already stored by the RSS/edition
                 # pipeline when the publisher blocks scraping or serves an
                 # extraction-hostile page. Never fall back to the headline alone.
-                if not article_text or len(article_text.strip()) < 900:
+                if not article_text or len(article_text.strip()) < 200:
                     stored_parts = [
                         article["summary"] or "",
                         article["ai_summary"] or "",
@@ -2718,13 +2707,17 @@ def article_quiz(article_id):
                     stored_text = "\n\n".join(
                         part.strip() for part in stored_parts if part and part.strip()
                     )
-                    if len(stored_text) >= 900:
+                    if len(stored_text) > len(article_text or ""):
                         article_text = stored_text
 
-                if not article_text or len(article_text.strip()) < 900:
+                # Do not impose an arbitrary 900-character gate: some legitimate
+                # stories are brief, and many RSS feeds provide concise but useful
+                # reporting. The prompt requires every question to be grounded in
+                # the available text rather than inventing missing detail.
+                if not article_text or len(article_text.strip()) < 120:
                     raise RuntimeError(
-                        "Publisher page and stored article text were both too short "
-                        "for a reliable reading-comprehension quiz."
+                        "The publisher and RSS feed did not provide enough article "
+                        "text to make even one reliable question."
                     )
 
                 # Keep enough of the actual story for detail-based questions without
