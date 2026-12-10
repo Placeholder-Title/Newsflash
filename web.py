@@ -2676,7 +2676,15 @@ def article_quiz(article_id):
             try:
                 page = requests.get(
                     article["url"],
-                    headers={"User-Agent": "NEWSFLASH/1.0 (article comprehension quiz)"},
+                    headers={
+                        "User-Agent": (
+                            "Mozilla/5.0 (X11; Linux x86_64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/131.0.0.0 Safari/537.36"
+                        ),
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                        "Accept-Language": "en-US,en;q=0.9",
+                    },
                     timeout=(5, 12),
                     allow_redirects=True,
                 )
@@ -2684,11 +2692,40 @@ def article_quiz(article_id):
                 article_text = trafilatura.extract(
                     page.text,
                     include_comments=False,
-                    include_tables=False,
+                    include_tables=True,
                     favor_precision=True,
                 )
+
+                # Some publisher templates fragment the story into short blocks.
+                # Retry with recall-oriented extraction before giving up.
                 if not article_text or len(article_text.strip()) < 900:
-                    raise RuntimeError("The publisher did not provide enough readable article text.")
+                    article_text = trafilatura.extract(
+                        page.text,
+                        include_comments=False,
+                        include_tables=True,
+                        favor_recall=True,
+                    )
+
+                # Use the article material already stored by the RSS/edition
+                # pipeline when the publisher blocks scraping or serves an
+                # extraction-hostile page. Never fall back to the headline alone.
+                if not article_text or len(article_text.strip()) < 900:
+                    stored_parts = [
+                        article["summary"] or "",
+                        article["ai_summary"] or "",
+                        article["ai_why_important"] or "",
+                    ]
+                    stored_text = "\\n\\n".join(
+                        part.strip() for part in stored_parts if part and part.strip()
+                    )
+                    if len(stored_text) >= 900:
+                        article_text = stored_text
+
+                if not article_text or len(article_text.strip()) < 900:
+                    raise RuntimeError(
+                        "Publisher page and stored article text were both too short "
+                        "for a reliable reading-comprehension quiz."
+                    )
 
                 # Keep enough of the actual story for detail-based questions without
                 # sending an unnecessarily large page to the model.
