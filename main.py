@@ -818,7 +818,6 @@ def main() -> int:
             return 0
         if args.publish_now:
             fetch_once(conn, load_sources())
-            screen_unscored_articles(conn, force=True)
             score_unscored_articles(conn, force=True)
             publish_daily_edition(conn, replace_existing=True)
             show_edition(conn, datetime.now(TIMEZONE).date().isoformat())
