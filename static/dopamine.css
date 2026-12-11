@@ -1,0 +1,33 @@
+/* NEWSFLASH DOPAMINE PACK — namespaced, reversible effects. */
+#dopamine-layer{position:fixed;inset:0;z-index:10050;pointer-events:none}
+.dopamine-toast{position:fixed;z-index:10052;left:50%;bottom:28px;transform:translate(-50%,24px) scale(.85);max-width:min(92vw,520px);padding:13px 20px;border:3px solid #171717;border-radius:15px;background:#f8e4a8;color:#171717;box-shadow:5px 5px 0 #171717;font:900 1rem "Fredoka",sans-serif;text-align:center;animation:dopamine-toast-in .38s cubic-bezier(.2,1.6,.4,1) forwards}
+.dopamine-toast-xp{background:#cce8ce}.dopamine-toast-milestone{background:#c9e2fa}
+@keyframes dopamine-toast-in{to{transform:translate(-50%,0) scale(1)}}
+.article-xp-toast.dopamine-xp-pop{animation:dopamine-toast-in .45s cubic-bezier(.2,1.6,.4,1),dopamine-xp-glow 1.5s ease-in-out}
+@keyframes dopamine-xp-glow{50%{filter:drop-shadow(0 0 10px #f4b942)}}
+.dopamine-progress-pulse{animation:dopamine-progress .65s ease-out}
+@keyframes dopamine-progress{35%{filter:brightness(1.25);transform:scaleY(1.16)}}
+.article-card.dopamine-article-read{animation:dopamine-card-tap .36s ease-out}
+@keyframes dopamine-card-tap{35%{transform:scale(.985)}70%{box-shadow:0 0 0 5px #cce8ce}}
+.dopamine-level-overlay{position:fixed;inset:0;z-index:10060;display:grid;place-items:center;padding:20px;background:rgb(23 23 23 / 62%);pointer-events:auto;animation:dopamine-fade .2s ease-out}
+.dopamine-level-card{position:relative;overflow:hidden;isolation:isolate;width:min(100%,510px);padding:38px 26px 30px;border:4px solid #171717;border-radius:26px;background:#fff2d9;color:#171717;box-shadow:9px 9px 0 #171717;text-align:center;animation:dopamine-level-enter .65s cubic-bezier(.18,1.5,.35,1)}
+.dopamine-level-kicker{margin:0 0 12px;font:800 .78rem "Fredoka",sans-serif;letter-spacing:.13em}
+.dopamine-level-number{color:#e17a36;font:900 clamp(2rem,8vw,3.5rem) "Lilita One",sans-serif}
+.dopamine-level-card h2{margin:7px 0;font:900 clamp(2rem,8vw,3.1rem) "Lilita One",sans-serif;line-height:1}
+.dopamine-level-title{margin:14px 0 4px;font:900 1.45rem "Fredoka",sans-serif}.dopamine-level-copy{margin:0 0 20px}
+.dopamine-level-close{position:relative;z-index:2;padding:11px 23px;border:3px solid #171717;border-radius:12px;background:#f5cbd5;color:#171717;box-shadow:3px 3px 0 #171717;font:900 1rem "Fredoka",sans-serif;cursor:pointer}
+.dopamine-level-close:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #171717}
+.dopamine-confetti{position:absolute;z-index:1;top:22%;left:50%;width:9px;height:15px;border:1px solid #17171755;background:var(--piece-color);pointer-events:none;animation:dopamine-confetti-fall 1.5s cubic-bezier(.1,.6,.35,1) var(--delay) forwards}
+@keyframes dopamine-confetti-fall{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+@keyframes dopamine-level-enter{from{opacity:0;transform:translateY(40px) scale(.72) rotate(-4deg)}to{opacity:1;transform:none}}
+@keyframes dopamine-fade{from{opacity:0}to{opacity:1}}
+.dopamine-quiz-celebration{position:relative;overflow:hidden;margin:0 0 18px;padding:22px 16px;border:3px solid #171717;border-radius:18px;box-shadow:4px 4px 0 #171717;text-align:center;color:#171717;animation:dopamine-quiz-enter .5s cubic-bezier(.2,1.5,.4,1)}
+.dopamine-quiz-score{font:900 clamp(2.6rem,10vw,4rem) "Lilita One",sans-serif;line-height:1}
+.dopamine-quiz-celebration h3{margin:8px 0 4px;font:900 clamp(1.35rem,5vw,2rem) "Lilita One",sans-serif}.dopamine-quiz-celebration p{margin:0;font-weight:600}
+.quiz-zero{background:#e9e7f5;animation:dopamine-deflate .75s ease-out}.quiz-zero:after{content:"";position:absolute;width:60px;height:3px;background:#77718e;left:-70px;bottom:18px;animation:dopamine-tumbleweed 2.4s .3s ease-in-out forwards}
+.quiz-one{background:#fcebcB}.quiz-two{background:#ddefdf;animation:dopamine-quiz-enter .6s cubic-bezier(.2,1.7,.4,1)}.quiz-perfect{background:#f9d9df;animation:dopamine-quiz-enter .7s cubic-bezier(.2,1.8,.4,1)}
+.dopamine-screen-pop{animation:dopamine-perfect-pop .8s cubic-bezier(.15,1.8,.3,1)}
+@keyframes dopamine-quiz-enter{from{opacity:0;transform:translateY(22px) scale(.86)}to{opacity:1;transform:none}}
+@keyframes dopamine-deflate{0%{transform:scale(1.08)}45%{transform:scale(.92)}70%{transform:scale(1.02)}100%{transform:scale(1)}}
+@keyframes dopamine-tumbleweed{to{left:calc(100% + 80px)}}@keyframes dopamine-perfect-pop{0%{transform:scale(.75) rotate(-2deg)}55%{transform:scale(1.06) rotate(1deg)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.dopamine-toast,.dopamine-level-card,.dopamine-confetti,.dopamine-quiz-celebration,.dopamine-screen-pop,.dopamine-progress-pulse,.dopamine-article-read,.article-xp-toast.dopamine-xp-pop{animation:none!important}}
