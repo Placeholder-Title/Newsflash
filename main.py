@@ -40,6 +40,11 @@ SELECTION_POOL_SIZE = 150
 SCORING_RETRY_BASE_MINUTES = 10
 SCORING_RETRY_MAX_MINUTES = 240
 EDITION_RETRY_SECONDS = 900
+# Keep this budget unavailable to routine screening/scoring so the final edition
+# selection can still run. The publisher may use this reserve in addition to the
+# normal daily scoring budget.
+EDITION_INPUT_RESERVE = 50_000
+EDITION_OUTPUT_RESERVE = 10_000
 
 ARTICLE_SCORE_SCHEMA = {
     "type": "object",
@@ -421,21 +426,41 @@ def daily_scoring_usage(conn: sqlite3.Connection, day: str) -> dict:
         "reserved_input_tokens":0,"reserved_output_tokens":0}
 
 
-def reserve_token_budget(conn: sqlite3.Connection, day: str, ri: int, ro: int) -> bool:
+def reserve_token_budget(
+    conn: sqlite3.Connection, day: str, ri: int, ro: int, *, for_edition: bool = False
+) -> bool:
+    # Routine AI work must leave a protected reserve for final edition selection.
+    input_limit = MAX_DAILY_AI_INPUT_TOKENS + (EDITION_INPUT_RESERVE if for_edition else -EDITION_INPUT_RESERVE)
+    output_limit = MAX_DAILY_AI_OUTPUT_TOKENS + (EDITION_OUTPUT_RESERVE if for_edition else -EDITION_OUTPUT_RESERVE)
     try:
-        conn.execute("BEGIN IMMEDIATE"); u=daily_scoring_usage(conn,day)
-        ok=(u["input_tokens"]+u["reserved_input_tokens"]+ri<=MAX_DAILY_AI_INPUT_TOKENS
-            and u["output_tokens"]+u["reserved_output_tokens"]+ro<=MAX_DAILY_AI_OUTPUT_TOKENS)
+        conn.execute("BEGIN IMMEDIATE")
+        u = daily_scoring_usage(conn, day)
+        ok = (
+            u["input_tokens"] + u["reserved_input_tokens"] + ri <= input_limit
+            and u["output_tokens"] + u["reserved_output_tokens"] + ro <= output_limit
+        )
         if ok:
             conn.execute("""INSERT INTO ai_scoring_daily_usage
                 (usage_date,reserved_input_tokens,reserved_output_tokens,updated_at) VALUES (?,?,?,?)
                 ON CONFLICT(usage_date) DO UPDATE SET
                 reserved_input_tokens=reserved_input_tokens+excluded.reserved_input_tokens,
                 reserved_output_tokens=reserved_output_tokens+excluded.reserved_output_tokens,
-                updated_at=excluded.updated_at""",(day,ri,ro,iso_utc()))
-        conn.commit(); return ok
+                updated_at=excluded.updated_at""", (day, ri, ro, iso_utc()))
+        conn.commit()
+        return ok
     except Exception:
-        conn.rollback(); raise
+        conn.rollback()
+        raise
+
+
+def release_token_reservation(conn: sqlite3.Connection, day: str, ri: int, ro: int) -> None:
+    # Release unused reservations after transport/API/validation failures. If usage
+    # was already recorded, MAX(0, ...) makes this safe and idempotent.
+    with conn:
+        conn.execute("""UPDATE ai_scoring_daily_usage
+            SET reserved_input_tokens=MAX(0,reserved_input_tokens-?),
+                reserved_output_tokens=MAX(0,reserved_output_tokens-?), updated_at=?
+            WHERE usage_date=?""", (ri, ro, iso_utc(), day))
 
 
 def record_scoring_usage(conn: sqlite3.Connection, day: str, usage, ri: int = 0, ro: int = 0) -> None:
@@ -489,7 +514,8 @@ Stories: {json.dumps(payload,ensure_ascii=False)}"""
                     count+=1
             logging.info("Screened %d articles",len(batch))
         except Exception:
-            logging.exception("Screening batch failed; reservation retained")
+            logging.exception("Screening batch failed; releasing unused token reservation")
+            release_token_reservation(conn, day, ri, ro)
             with conn:
                 for r in batch:
                     old=conn.execute("SELECT ai_screen_attempts FROM articles WHERE id=?",(r["id"],)).fetchone()
@@ -553,7 +579,8 @@ Articles: {json.dumps(payload,ensure_ascii=False)}"""
                     scored+=1
             logging.info("Deep-scored %d articles",len(batch))
         except Exception:
-            logging.exception("Deep-scoring batch failed; reservation retained")
+            logging.exception("Deep-scoring batch failed; releasing unused token reservation")
+            release_token_reservation(conn, day, ri, ro)
             with conn:
                 for r in batch:
                     old=conn.execute("SELECT ai_score_attempts FROM articles WHERE id=?",(r["id"],)).fetchone()
@@ -636,17 +663,26 @@ Candidates:
     day = edition_date
     reserve_input = max(1800, (len(prompt) + 2) // 3)
     reserve_output = 1200
-    if not reserve_token_budget(conn, day, reserve_input, reserve_output):
-        raise RuntimeError("Daily AI token budget reached before final edition selection.")
-    result = call_json(
-        client, prompt,
-        schema=EDITION_SCHEMA,
-        schema_name="newsflash_daily_edition",
-        max_output_tokens=1200,
-        usage_callback=lambda usage: record_scoring_usage(
-            conn, day, usage, reserve_input, reserve_output
-        ),
-    )
+    if not reserve_token_budget(conn, day, reserve_input, reserve_output, for_edition=True):
+        usage = daily_scoring_usage(conn, day)
+        raise RuntimeError(
+            "Edition selection reserve unavailable: "
+            f"input used/reserved={usage['input_tokens'] + usage['reserved_input_tokens']}, "
+            f"output used/reserved={usage['output_tokens'] + usage['reserved_output_tokens']}."
+        )
+    try:
+        result = call_json(
+            client, prompt,
+            schema=EDITION_SCHEMA,
+            schema_name="newsflash_daily_edition",
+            max_output_tokens=1200,
+            usage_callback=lambda usage: record_scoring_usage(
+                conn, day, usage, reserve_input, reserve_output
+            ),
+        )
+    except Exception:
+        release_token_reservation(conn, day, reserve_input, reserve_output)
+        raise
     ids = result.get("article_ids", [])
     valid_ids = {row["id"] for row in candidates}
     chosen = []
