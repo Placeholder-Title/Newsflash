@@ -13,6 +13,7 @@ import random
 from openai import OpenAI
 from achievements import ACHIEVEMENTS
 from quiz_engine import generate_article_quiz, QUIZ_VERSION
+from retention import ensure_article_retention_schema
 
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
@@ -1612,6 +1613,7 @@ ON xp_transactions(visitor_id);
               )
             """
         )
+        ensure_article_retention_schema(conn)
 
 # Ensure tracking tables exist when Gunicorn starts the app.
 initialise_tracking_database()
