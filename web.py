@@ -2255,7 +2255,7 @@ def suggest_article():
                                     f"URL: {article_url or 'Not supplied'}\nARTICLE TEXT:\n{article_text[:8000]}"
                                 )
                                 response = client.responses.create(
-                                    model=os.environ.get("NEWSFLASH_SUGGESTION_MODEL", "gpt-6-mini"),
+                                    model=(os.environ.get("NEWSFLASH_SUGGESTION_MODEL") or os.environ.get("OPENAI_MODEL") or "gpt-6-luna"),
                                     input=prompt,
                                     max_output_tokens=180,
                                 )
