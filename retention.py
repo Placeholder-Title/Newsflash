@@ -42,7 +42,11 @@ def ensure_article_retention_schema(conn: sqlite3.Connection) -> None:
                     ai_why_important TEXT,
                     ai_scored_at TEXT,
                     ai_score_attempts INTEGER NOT NULL DEFAULT 0,
-                    ai_score_retry_after TEXT
+                    ai_score_retry_after TEXT,
+                    ai_screen_score REAL,
+                    ai_screened_at TEXT,
+                    ai_screen_attempts INTEGER NOT NULL DEFAULT 0,
+                    ai_screen_retry_after TEXT
                 )
             """)
             columns = [
@@ -50,7 +54,8 @@ def ensure_article_retention_schema(conn: sqlite3.Connection) -> None:
                 "published_at", "first_seen_at", "ai_interest", "ai_novelty",
                 "ai_significance", "ai_score", "ai_category", "ai_reason",
                 "ai_summary", "ai_why_important", "ai_scored_at",
-                "ai_score_attempts", "ai_score_retry_after",
+                "ai_score_attempts", "ai_score_retry_after", "ai_screen_score",
+                "ai_screened_at", "ai_screen_attempts", "ai_screen_retry_after",
             ]
             present = [name for name in columns if name in old_columns]
             names = ", ".join(present)
