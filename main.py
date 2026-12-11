@@ -623,6 +623,20 @@ def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.
 
 def choose_edition_articles(conn: sqlite3.Connection, edition_date: str) -> list[dict]:
     candidates = get_candidates(conn, edition_date)
+    # Give the editor yesterday's published headlines as explicit context. Keep
+    # these separate from candidates: a genuinely new development may still win.
+    previous_day = conn.execute("""
+        SELECT a.title, COALESCE(a.ai_summary, a.summary, '') AS summary
+        FROM editions e
+        JOIN edition_articles ea ON ea.edition_id = e.id
+        JOIN articles a ON a.id = ea.article_id
+        WHERE e.edition_date = date(?, '-1 day')
+        ORDER BY ea.position
+    """, (edition_date,)).fetchall()
+    previous_day_context = [
+        {"title": row["title"], "summary": (row["summary"] or "")[:350]}
+        for row in previous_day
+    ]
     if len(candidates) < ARTICLES_PER_EDITION:
         raise RuntimeError(
             f"Only {len(candidates)} scored candidates available; need {ARTICLES_PER_EDITION}."
@@ -642,6 +656,16 @@ def choose_edition_articles(conn: sqlite3.Connection, edition_date: str) -> list
     prompt = f"""
 You are the editor assembling NEWSFLASH's daily edition for {edition_date}.
 Choose exactly {ARTICLES_PER_EDITION} article IDs from the candidate list.
+
+Yesterday's published edition (for repetition checking; NOT eligible for selection):
+{json.dumps(previous_day_context, ensure_ascii=False)}
+
+Cross-check every candidate against yesterday's stories by underlying event, people,
+place, announcement and development, not merely headline wording. Avoid repeating
+the same story even if a different publisher rewrites the headline. A candidate is
+acceptable when it reports a material new development, a distinct consequence,
+a new investigation, or substantially new information; explain this distinction
+internally and do not reject it just because the topic is recurring.
 
 Editorial goals:
 - Maximise genuine reader interest, discovery, novelty and public significance.
@@ -707,6 +731,31 @@ Candidates:
     } for article_id in chosen]
 
 
+def purge_articles_older_than_two_days(conn: sqlite3.Connection, reference_date: str) -> int:
+    """Purge article content older than the rolling two-day window only."""
+    cutoff = (datetime.fromisoformat(reference_date).date() - timedelta(days=2)).isoformat()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with conn:
+            # Remove article-dependent editorial/cache rows explicitly. Reader
+            # activity tables intentionally retain their historical article IDs.
+            old_ids = [row[0] for row in conn.execute(
+                "SELECT id FROM articles WHERE date(COALESCE(published_at, first_seen_at)) < ?",
+                (cutoff,),
+            ).fetchall()]
+            if not old_ids:
+                return 0
+            conn.executemany("DELETE FROM article_quizzes WHERE article_id = ?", [(i,) for i in old_ids])
+            conn.executemany("DELETE FROM article_sources WHERE article_id = ?", [(i,) for i in old_ids])
+            conn.executemany("DELETE FROM edition_articles WHERE article_id = ?", [(i,) for i in old_ids])
+            conn.executemany("DELETE FROM articles WHERE id = ?", [(i,) for i in old_ids])
+            conn.execute("DELETE FROM editions WHERE edition_date < ?", (cutoff,))
+        logging.info("Retention cleanup removed %d articles older than %s", len(old_ids), cutoff)
+        return len(old_ids)
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
 def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None = None, replace_existing: bool = False) -> bool:
     now_local = now_local or datetime.now(TIMEZONE)
     edition_date = now_local.date().isoformat()
@@ -743,6 +792,10 @@ def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None =
 
     logging.info("Published NEWSFLASH edition %s with exactly %d articles",
                  edition_date, len(selected))
+
+    # Keep a rolling two-day article-content window. retention.py removes the
+    # article FK from reader activity tables so lifetime reads/XP survive.
+    purge_articles_older_than_two_days(conn, edition_date)
 
     # Quiz creation runs in the background worker, after the edition is committed.
     # It is sequential and isolated from Gunicorn; failures remain available for
