@@ -42,7 +42,7 @@
   });
  }
  async function load(){try{const r=await fetch("/api/me/daily");if(!r.ok)throw Error("Could not load missions.");const d=await r.json();render(d.mission_goals||[],d.missions_completed||0,d.missions_total||5);const notice=document.getElementById("daily-goals-notice");if(notice)notice.hidden=!((d.mission_goals||[]).some(g=>g.claimable))}catch(e){if(list)list.textContent=e.message}}
- async function claim(key,btn){btn.disabled=true;try{const r=await fetch("/api/me/daily/claim/"+encodeURIComponent(key),{method:"POST"});const d=await r.json();if(!r.ok)throw Error(d.error||"Could not claim XP");await load()}catch(e){btn.disabled=false;btn.textContent=e.message}}
+ async function claim(key,btn){btn.disabled=true;try{const r=await fetch("/api/me/daily/claim/"+encodeURIComponent(key),{method:"POST"});const d=await r.json();if(!r.ok)throw Error(d.error||"Could not claim XP");await load();window.dispatchEvent(new Event("newsflash:xp-change"))}catch(e){btn.disabled=false;btn.textContent=e.message}}
  if(list)load();
 })();
 </script>
