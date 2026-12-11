@@ -2233,10 +2233,10 @@ def suggest_article():
                         result = {"verdict": cached["verdict"], "explanation": cached["explanation"], "cached": True}
                     else:
                         used = conn.execute(
-                            "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(created_at) = date('now')",
-                            (visitor_id,),
+                            "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(created_at) = ?",
+                            (visitor_id, datetime.now(IST).date().isoformat()),
                         ).fetchone()[0]
-                        # Three fresh AI evaluations per visitor per UTC day; cached
+                        # Three fresh AI evaluations per visitor per IST day; cached
                         # repeats are free and do not consume the quota.
                         if used >= 3:
                             error = "You've used today's three free evaluations. Try again tomorrow."
@@ -2268,7 +2268,7 @@ def suggest_article():
                                 with get_db() as conn:
                                     conn.execute(
                                         "INSERT OR IGNORE INTO reader_suggestions (visitor_id, submission_hash, article_url, verdict, explanation, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                                        (visitor_id, fingerprint, article_url, verdict, explanation, datetime.now(timezone.utc).isoformat()),
+                                        (visitor_id, fingerprint, article_url, verdict, explanation, datetime.now(IST).isoformat()),
                                     )
                                 result = {"verdict": verdict, "explanation": explanation, "cached": False}
                             except Exception:
