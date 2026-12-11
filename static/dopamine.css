@@ -31,3 +31,5 @@
 @keyframes dopamine-deflate{0%{transform:scale(1.08)}45%{transform:scale(.92)}70%{transform:scale(1.02)}100%{transform:scale(1)}}
 @keyframes dopamine-tumbleweed{to{left:calc(100% + 80px)}}@keyframes dopamine-perfect-pop{0%{transform:scale(.75) rotate(-2deg)}55%{transform:scale(1.06) rotate(1deg)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.dopamine-toast,.dopamine-level-card,.dopamine-confetti,.dopamine-quiz-celebration,.dopamine-screen-pop,.dopamine-progress-pulse,.dopamine-article-read,.article-xp-toast.dopamine-xp-pop{animation:none!important}}
+
+.dopamine-achievement-spark{position:fixed;right:24px;top:22%;z-index:10053;color:#e17a36;font-size:2.4rem;pointer-events:none;animation:dopamine-spark-pop 1.1s ease-out forwards}@keyframes dopamine-spark-pop{to{transform:translateY(-45px) rotate(90deg) scale(1.5);opacity:0}}
