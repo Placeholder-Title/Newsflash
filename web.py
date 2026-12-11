@@ -3181,6 +3181,12 @@ def outbound(article_id):
             samesite="Lax",
             path="/",
         )
+        if DOPAMINE_ENABLED and xp_amount_awarded > XP_PER_ARTICLE:
+            response.set_cookie(
+                "newsflash_lucky_xp", str(xp_amount_awarded - XP_PER_ARTICLE),
+                max_age=600, httponly=False, secure=request.is_secure,
+                samesite="Lax", path="/",
+            )
     return response
 
 @app.route("/api/me/stats")
