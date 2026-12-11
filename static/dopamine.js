@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   if (window.NEWSFLASH_DOPAMINE_ENABLED === false) return;
-  const XP_KEY = "newsflash_dopamine_last_xp_v1", LEVEL_KEY = "newsflash_dopamine_last_level_v1", ARTICLE_KEY = "newsflash_dopamine_last_articles_v1", SESSION_KEY = "newsflash_dopamine_session_reads_v1", COSMETIC_KEY = "newsflash_dopamine_cosmetics_v1";
+  const XP_KEY = "newsflash_dopamine_last_xp_v1", LEVEL_KEY = "newsflash_dopamine_last_level_v1", ARTICLE_KEY = "newsflash_dopamine_last_articles_v1", COSMETIC_KEY = "newsflash_dopamine_cosmetics_v1";
   let refreshPromise = null;
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function layer() { let el=document.getElementById("dopamine-layer"); if(!el){el=document.createElement("div");el.id="dopamine-layer";el.setAttribute("aria-live","polite");document.body.appendChild(el);} return el; }
@@ -18,14 +18,6 @@
     overlay.innerHTML='<section class="dopamine-level-card" role="dialog" aria-modal="true" aria-label="Level up"><p class="dopamine-level-kicker">NEWSFLASH PROGRESSION</p><div class="dopamine-level-number">LEVEL '+Number(level)+'</div><h2>YOU LEVELLED UP!</h2><p class="dopamine-level-title">'+esc(title||"A new chapter awaits.")+'</p><p class="dopamine-level-copy">Your curiosity is paying off.</p><button type="button" class="dopamine-level-close">LET’S GO!</button></section>';
     root.appendChild(overlay);confetti(overlay.querySelector(".dopamine-level-card"),65,true);
     const close=()=>overlay.remove();overlay.querySelector("button").addEventListener("click",close);overlay.addEventListener("click",e=>{if(e.target===overlay)close();});setTimeout(close,8500);
-  }
-  function sessionMilestone(count) {
-    const old=Number(sessionStorage.getItem(SESSION_KEY)||0), next=Math.max(old,count);sessionStorage.setItem(SESSION_KEY,String(next));
-    [[1,"FIRST ARTICLE! You’re off."],[3,"THREE-ARTICLE COMBO!"],[5,"FIVE ARTICLES. ABSOLUTE MACHINE."]].forEach(([n,msg])=>{if(old<n&&next>=n)toast(msg,"milestone",2600);});
-  }
-  function articleMilestone(count,previous) {
-    const messages={50:"50 ARTICLES READ. You’re building quite the archive.",100:"100 ARTICLES! WORLD WATCHER ENERGY.",250:"250 ARTICLES. NEWSFLASH LEGEND MATERIAL."};
-    if(messages[count]&&previous<count)toast(messages[count],"milestone",3200);
   }
   function progressEffects() {
     document.querySelectorAll(".xp-progress-fill,.xp-progress-bar-fill,#xp-progress-fill").forEach(el=>{el.classList.remove("dopamine-progress-pulse");void el.offsetWidth;el.classList.add("dopamine-progress-pulse");});
@@ -44,7 +36,7 @@
       const r=await fetch("/api/me/stats",{credentials:"same-origin",cache:"no-store"});if(!r.ok)return;const d=await r.json();
       const xp=Number(d.xp||0),level=Number(d.level||1),articles=Number(d.articles_read||0),oldXP=localStorage.getItem(XP_KEY),oldLevel=Number(localStorage.getItem(LEVEL_KEY)||1),oldArticles=Number(localStorage.getItem(ARTICLE_KEY)||articles);
       if(oldXP!==null){if(xp>Number(oldXP)){if(level>oldLevel)levelUp(level,d.level_title);else if(!document.querySelector(".article-xp-toast"))toast("+"+(xp-Number(oldXP))+" XP","xp");progressEffects();animateXP(xp);}
-        if(articles>oldArticles){sessionMilestone(Number(sessionStorage.getItem(SESSION_KEY)||0)+(articles-oldArticles));articleMilestone(articles,oldArticles);}}
+      }
       const cosmetics=d.cosmetic_unlocks||[],oldCosmetics=JSON.parse(localStorage.getItem(COSMETIC_KEY)||"null");
       if(oldCosmetics!==null)cosmetics.filter(id=>!oldCosmetics.includes(id)).forEach((id,index)=>setTimeout(()=>toast("NEW NAMEPLATE UNLOCKED!","milestone",3000),index*700));
       localStorage.setItem(COSMETIC_KEY,JSON.stringify(cosmetics));
@@ -76,12 +68,19 @@
       localStorage.setItem("newsflash_dopamine_achievements_v1",JSON.stringify(ids));
     }catch(e){console.debug("Achievement celebration unavailable:",e);}
   }
+  function showLuckyCookie() {
+    const part=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("newsflash_lucky_xp="));
+    if(!part)return;
+    document.cookie="newsflash_lucky_xp=; Max-Age=0; path=/; SameSite=Lax";
+    const amount=Number(part.split("=")[1]||5);
+    toast("LUCKY FIND! +"+amount+" BONUS XP","milestone",3000);
+  }
   window.NewsflashDopamine={refresh:refresh,quizResult:quizResult,xpChanged:refresh};
   window.addEventListener("newsflash:quiz-complete",e=>quizResult(e.detail));
   window.addEventListener("newsflash:xp-change",()=>{refresh();checkAchievements();});
   window.addEventListener("newsflash:quiz-complete",checkAchievements);
-  window.addEventListener("focus",()=>{refresh();checkAchievements();});
-  window.addEventListener("pageshow",()=>{refresh();progressEffects();checkAchievements();});
+  window.addEventListener("focus",()=>{refresh();checkAchievements();showLuckyCookie();});
+  window.addEventListener("pageshow",()=>{refresh();progressEffects();checkAchievements();showLuckyCookie();});
   const observer=new MutationObserver(()=>document.querySelectorAll(".article-xp-toast").forEach(el=>el.classList.add("dopamine-xp-pop")));
   observer.observe(document.documentElement,{childList:true,subtree:true});
   const quizContent=document.getElementById("quiz-content");
@@ -103,5 +102,7 @@
     });
     quizObserver.observe(quizContent,{childList:true,subtree:true});
   }
-  refresh();progressEffects();checkAchievements();
+  window.addEventListener("focus",showLuckyCookie);
+  window.addEventListener("pageshow",showLuckyCookie);
+  refresh();progressEffects();checkAchievements();showLuckyCookie();
 })();
