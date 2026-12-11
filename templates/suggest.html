@@ -65,16 +65,36 @@
             <p class="eyebrow">THE COMMUNITY FRONT PAGE</p>
             <h2>Reader picks</h2>
             <p>Articles submitted by readers that passed the initial NEWSFLASH screening.</p>
+            <div class="articles reader-pick-list">
             {% for article in selected_articles %}
-            <article class="selected-article">
-                <a href="{{ article.article_url }}" target="_blank" rel="noopener noreferrer">{{ article.article_url }}</a>
-                <p>{{ article.explanation }}</p>
+            <article class="article-card reader-pick-card card-{{ (loop.index0 % 4) + 1 }}">
+                <div class="article-topline">
+                    <span class="article-number">READER PICK NO. {{ "%02d"|format(loop.index) }}</span>
+                    <div class="article-topline-right"><span class="article-date">{{ article.selected_at[:10] if article.selected_at else "" }}</span></div>
+                </div>
+                <div class="article-content">
+                    <div class="article-meta-row">
+                        <div class="meta">{{ article.article_source or "READER SUBMISSION" }}</div>
+                        <span class="article-category">READER PICK</span>
+                    </div>
+                    <h2>{{ article.article_title or "Reader-submitted story" }}</h2>
+                    <p class="summary">{{ article.article_summary or article.explanation }}</p>
+                    {% if article.article_author %}<p class="author">BY {{ article.article_author }}</p>{% endif %}
+                    <div class="article-footer">
+                        <span class="source-label">SUGGESTED BY A READER</span>
+                        <a class="read-button" href="{{ article.article_url }}" target="_blank" rel="noopener noreferrer">
+                            READ MORE
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </a>
+                    </div>
+                </div>
             </article>
             {% else %}
             <p class="suggest-note">No reader picks have made the list yet. Be the first to put a story on our radar.</p>
             {% endfor %}
+            </div>
         </section>
-        <a class="suggest-back" href="/">← BACK TO TODAY'S EDITION</a>
+        <a class="suggest-back" href="/">BACK TO TODAY'S EDITION</a>
     </main>
 </body>
 </html>
