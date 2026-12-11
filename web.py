@@ -57,6 +57,7 @@ COOKIE_NAME = "newsflash_visitor"
 COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 XP_PER_ARTICLE = 10
+DOPAMINE_ENABLED = os.environ.get("NEWSFLASH_DOPAMINE_ENABLED", "1").strip().lower() not in {"0", "false", "off", "no"}
 
 QUIZ_XP_REWARDS = {0: 0, 1: 5, 2: 10, 3: 20}
 QUIZ_CATEGORIES = (
@@ -1282,6 +1283,7 @@ def inject_account_context():
     return {
         "authenticated_user": getattr(g, "authenticated_user", None),
         "auth_csrf_token": auth_csrf_token,
+        "dopamine_enabled": DOPAMINE_ENABLED,
     }
 
 
@@ -3060,6 +3062,7 @@ def outbound(article_id):
     visitor_id = g.visitor_id
     now = datetime.now(timezone.utc).isoformat()
     xp_awarded = False
+    xp_amount_awarded = 0
 
     with get_db() as conn:
         article = conn.execute(
@@ -3085,6 +3088,15 @@ def outbound(article_id):
                     (visitor_id, XP_PER_ARTICLE, str(article_id), now))
                 evaluate_achievements(conn, visitor_id)
                 xp_awarded = True
+                xp_amount_awarded = XP_PER_ARTICLE
+                if DOPAMINE_ENABLED and random.random() < 0.04:
+                    bonus = 5
+                    conn.execute(
+                        """INSERT INTO xp_transactions(visitor_id, amount, reason, reference_id, created_at)
+                           VALUES (?, ?, 'lucky_read', ?, ?)""",
+                        (visitor_id, bonus, str(article_id), now),
+                    )
+                    xp_amount_awarded += bonus
 
                 # Send the "one away" nudge immediately on the second unique story.
                 today_ist = datetime.now(IST).date()
@@ -3162,7 +3174,7 @@ def outbound(article_id):
         # from the publisher's site (or switches back to the original tab).
         response.set_cookie(
             "newsflash_xp_toast",
-            str(XP_PER_ARTICLE),
+            str(xp_amount_awarded or XP_PER_ARTICLE),
             max_age=600,
             httponly=False,
             secure=request.is_secure,
@@ -3201,6 +3213,29 @@ def my_stats():
         "xp": total_xp,
         **level_info,
     }
+
+
+@app.route("/api/me/achievement-unlocks")
+def my_achievement_unlocks():
+    if not g.authenticated_user:
+        return {"unlocks": []}
+    with get_db() as conn:
+        evaluate_achievements(conn, g.visitor_id)
+        rows = conn.execute(
+            """SELECT achievement_id, unlocked_at
+               FROM achievement_unlocks
+               WHERE visitor_id = ?
+               ORDER BY unlocked_at""",
+            (g.visitor_id,),
+        ).fetchall()
+    definitions = {item["id"]: item for item in ACHIEVEMENTS}
+    return {"unlocks": [
+        {"id": row["achievement_id"],
+         "name": definitions.get(row["achievement_id"], {}).get("name", "Achievement unlocked"),
+         "xp": definitions.get(row["achievement_id"], {}).get("xp", 0),
+         "unlocked_at": row["unlocked_at"]}
+        for row in rows
+    ]}
 
 
 @app.route("/api/me/read-articles")
