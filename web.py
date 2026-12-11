@@ -2274,7 +2274,22 @@ def suggest_article():
                             except Exception:
                                 app.logger.exception("Reader article evaluation failed")
                                 error = "The evaluator is temporarily unavailable. Please try again later."
-    return render_template("suggest.html", result=result, error=error)
+    with get_db() as conn:
+        selected_articles = conn.execute(
+            """SELECT article_url, explanation, MAX(created_at) AS selected_at
+               FROM reader_suggestions
+               WHERE verdict = 'WORTH CONSIDERING'
+                 AND article_url IS NOT NULL AND article_url != ''
+               GROUP BY article_url
+               ORDER BY selected_at DESC
+               LIMIT 20"""
+        ).fetchall()
+    return render_template(
+        "suggest.html",
+        result=result,
+        error=error,
+        selected_articles=[dict(row) for row in selected_articles],
+    )
 
 
 # ========================================
