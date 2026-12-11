@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suggest an Article — NEWSFLASH</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <style>
+        .suggest-wrap{max-width:780px;margin:3rem auto;padding:0 1rem}
+        .suggest-card{background:#fff9e9;border:3px solid #171717;border-radius:22px;box-shadow:7px 7px 0 #171717;padding:clamp(1.2rem,4vw,2.4rem)}
+        .suggest-card h1{font-family:'Lilita One',sans-serif;font-size:clamp(2rem,6vw,3.2rem);margin:.2rem 0 .5rem}
+        .suggest-card p{line-height:1.55}
+        .suggest-form{display:grid;gap:1rem;margin-top:1.5rem}
+        .suggest-form label{font-weight:600}
+        .suggest-form input,.suggest-form textarea{display:block;width:100%;box-sizing:border-box;margin-top:.4rem;padding:.85rem;border:2px solid #171717;border-radius:12px;background:white;font:inherit}
+        .suggest-form textarea{min-height:220px;resize:vertical}
+        .suggest-form button{justify-self:start;border:2px solid #171717;border-radius:12px;background:#c9e8d4;padding:.8rem 1.2rem;font:inherit;font-weight:700;box-shadow:3px 3px 0 #171717;cursor:pointer}
+        .suggest-result,.suggest-error{margin-top:1.4rem;padding:1rem;border:2px solid #171717;border-radius:14px;background:#e7f2e9}
+        .suggest-error{background:#ffe4df}
+        .suggest-verdict{font-family:'Lilita One',sans-serif;font-size:1.45rem;margin:0 0 .4rem}
+        .suggest-back{display:inline-block;margin-top:1.5rem;font-weight:700}
+        .suggest-note{font-size:.92rem;opacity:.8}
+    </style>
+</head>
+<body>
+    <header class="site-header"><a href="/" class="masthead">NEWSFLASH</a><p class="tagline">THE WORLD IS WEIRD. STAY INFORMED.</p></header>
+    <main class="suggest-wrap">
+        <section class="suggest-card">
+            <p class="eyebrow">READER-POWERED DISCOVERY</p>
+            <h1>Suggest a story.</h1>
+            <p>Found something interesting? Send us the link or paste the article. Our AI will screen it for newsworthiness, substance, originality and source signals, then explain its verdict.</p>
+            <p class="suggest-note">Three new AI evaluations per visitor each day. Rechecking the exact same submission is free. Suggestions are not automatically added to the edition.</p>
+            {% if error %}<div class="suggest-error" role="alert">{{ error }}</div>{% endif %}
+            {% if result %}
+            <div class="suggest-result" role="status">
+                <p class="suggest-verdict">{{ result.verdict }}</p>
+                <p>{{ result.explanation }}</p>
+                {% if result.cached %}<p class="suggest-note">Saved evaluation — no additional AI request was made.</p>{% endif %}
+            </div>
+            {% endif %}
+            <form class="suggest-form" method="post">
+                <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
+                <label>Article link (optional if you paste the text)
+                    <input type="url" name="article_url" maxlength="1500" placeholder="https://example.com/article">
+                </label>
+                <label>Paste article text
+                    <textarea name="article_text" maxlength="8000" placeholder="Paste the article text here. If you provide only a link, we'll try to extract the article automatically."></textarea>
+                </label>
+                <button type="submit">EVALUATE ARTICLE</button>
+            </form>
+        </section>
+        <a class="suggest-back" href="/">← BACK TO TODAY'S EDITION</a>
+    </main>
+</body>
+</html>
