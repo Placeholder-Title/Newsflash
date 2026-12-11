@@ -93,9 +93,15 @@
   observer.observe(document.documentElement,{childList:true,subtree:true});
   const quizContent=document.getElementById("quiz-content");
   if(quizContent){
+    quizContent.addEventListener("change",event=>{
+      if(!event.target.matches(".quiz-option input[type=radio]"))return;
+      const label=event.target.closest(".quiz-option");if(!label)return;
+      label.classList.remove("dopamine-answer-selected");void label.offsetWidth;label.classList.add("dopamine-answer-selected");
+    });
     const quizObserver=new MutationObserver(()=>{
       const result=quizContent.querySelector(".quiz-result");
-      if(!result||quizContent.dataset.dopamineCelebrated==="1"||quizContent.textContent.includes("You already completed this quiz."))return;
+      if(!result){quizContent.dataset.dopamineCelebrated="0";return;}
+      if(quizContent.dataset.dopamineCelebrated==="1"||quizContent.textContent.includes("You already completed this quiz."))return;
       const match=result.textContent.match(/(\d+)\s*\/\s*(\d+)/);
       if(!match)return;
       quizContent.dataset.dopamineCelebrated="1";
