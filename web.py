@@ -2195,6 +2195,18 @@ def index():
 def suggest_article():
     result = None
     error = None
+    # Add metadata fields to existing databases without requiring a destructive migration.
+    with get_db() as conn:
+        existing_columns = {row["name"] for row in conn.execute("PRAGMA table_info(reader_suggestions)").fetchall()}
+        for column, declaration in (
+            ("article_title", "TEXT"),
+            ("article_source", "TEXT"),
+            ("article_author", "TEXT"),
+            ("article_summary", "TEXT"),
+        ):
+            if column not in existing_columns:
+                conn.execute(f"ALTER TABLE reader_suggestions ADD COLUMN {column} {declaration}")
+
     if request.method == "POST":
         if not valid_auth_csrf():
             abort(400, "Your form expired. Refresh and try again.")
@@ -2206,20 +2218,34 @@ def suggest_article():
             error = "Paste the article text or provide a link and enough article text to evaluate."
         else:
             article_text = pasted_text
+            article_title = ""
+            article_source = ""
+            article_author = ""
+            article_summary = ""
             if article_url:
                 from urllib.parse import urlsplit
                 parsed = urlsplit(article_url)
                 if parsed.scheme not in ("http", "https") or not parsed.hostname:
                     error = "Please enter a valid http or https article link."
-                elif not article_text:
+                else:
                     try:
                         downloaded = trafilatura.fetch_url(article_url)
-                        article_text = trafilatura.extract(downloaded or "", include_comments=False, include_tables=False) or ""
+                        metadata = trafilatura.extract_metadata(downloaded or "") if downloaded else None
+                        if metadata:
+                            article_title = (metadata.title or "").strip()[:400]
+                            article_source = (metadata.sitename or parsed.hostname or "").strip()[:160]
+                            article_author = (metadata.author or "").strip()[:160]
+                            article_summary = (metadata.description or "").strip()[:700]
+                        if not article_text:
+                            article_text = trafilatura.extract(downloaded or "", include_comments=False, include_tables=False) or ""
                     except Exception:
-                        article_text = ""
+                        if not article_text:
+                            article_text = ""
                     article_text = article_text[:8000]
-                    if len(article_text) < 250:
+                    if not pasted_text and len(article_text) < 250:
                         error = "I couldn't extract enough readable text from that page. Paste the article text instead."
+                    if not article_title:
+                        article_title = (parsed.hostname or "Reader-submitted story").replace("www.", "")
             if not error:
                 import hashlib
                 fingerprint = hashlib.sha256((article_url + "\n" + article_text).encode("utf-8")).hexdigest()
@@ -2267,8 +2293,8 @@ def suggest_article():
                                 explanation = explanation_line.partition(":")[2].strip()[:700] or "The article did not provide enough evidence for a confident recommendation."
                                 with get_db() as conn:
                                     conn.execute(
-                                        "INSERT OR IGNORE INTO reader_suggestions (visitor_id, submission_hash, article_url, verdict, explanation, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                                        (visitor_id, fingerprint, article_url, verdict, explanation, datetime.now(IST).isoformat()),
+                                        "INSERT OR IGNORE INTO reader_suggestions (visitor_id, submission_hash, article_url, verdict, explanation, created_at, article_title, article_source, article_author, article_summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                        (visitor_id, fingerprint, article_url, verdict, explanation, datetime.now(IST).isoformat(), article_title, article_source, article_author, article_summary),
                                     )
                                 result = {"verdict": verdict, "explanation": explanation, "cached": False}
                             except Exception:
@@ -2276,7 +2302,8 @@ def suggest_article():
                                 error = "The evaluator is temporarily unavailable. Please try again later."
     with get_db() as conn:
         selected_articles = conn.execute(
-            """SELECT article_url, explanation, MAX(created_at) AS selected_at
+            """SELECT article_url, explanation, article_title, article_source, article_author,
+                      article_summary, MAX(created_at) AS selected_at
                FROM reader_suggestions
                WHERE verdict = 'WORTH CONSIDERING'
                  AND article_url IS NOT NULL AND article_url != ''
