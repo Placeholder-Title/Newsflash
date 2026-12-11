@@ -3,14 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Suggest an Article — NEWSFLASH</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <title>User Submitted Articles — NEWSFLASH</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <style>
-        .suggest-wrap{max-width:780px;margin:3rem auto;padding:0 1rem}
-        .suggest-card{background:#fff9e9;border:3px solid #171717;border-radius:22px;box-shadow:7px 7px 0 #171717;padding:clamp(1.2rem,4vw,2.4rem)}
-        .suggest-card h1{font-family:'Lilita One',sans-serif;font-size:clamp(2rem,6vw,3.2rem);margin:.2rem 0 .5rem}
-        .suggest-card p{line-height:1.55}
+        .suggest-wrap{width:min(900px,calc(100% - 32px));margin:2rem auto 4rem}
+        .suggest-card,.selected-articles{border:3px solid #171717;border-radius:20px;background:#fffaf0;box-shadow:7px 7px 0 #171717;padding:clamp(1.2rem,4vw,2.4rem)}
+        .suggest-card h1,.selected-articles h2{font-family:'Lilita One',sans-serif;font-size:clamp(2rem,6vw,3.2rem);margin:.2rem 0 .5rem}
+        .suggest-card p,.selected-articles p{line-height:1.55}
         .suggest-form{display:grid;gap:1rem;margin-top:1.5rem}
         .suggest-form label{font-weight:600}
         .suggest-form input,.suggest-form textarea{display:block;width:100%;box-sizing:border-box;margin-top:.4rem;padding:.85rem;border:2px solid #171717;border-radius:12px;background:white;font:inherit}
@@ -19,8 +22,14 @@
         .suggest-result,.suggest-error{margin-top:1.4rem;padding:1rem;border:2px solid #171717;border-radius:14px;background:#e7f2e9}
         .suggest-error{background:#ffe4df}
         .suggest-verdict{font-family:'Lilita One',sans-serif;font-size:1.45rem;margin:0 0 .4rem}
-        .suggest-back{display:inline-block;margin-top:1.5rem;font-weight:700}
         .suggest-note{font-size:.92rem;opacity:.8}
+        .selected-articles{margin-top:2rem;background:#e9f1ff}
+        .selected-articles h2{font-size:clamp(1.7rem,4vw,2.4rem)}
+        .selected-article{padding:1rem 0;border-top:2px dashed rgba(23,23,23,.35)}
+        .selected-article:first-of-type{margin-top:1rem}
+        .selected-article a{font-weight:700;overflow-wrap:anywhere}
+        .selected-article p{margin:.35rem 0 0}
+        .suggest-back{display:inline-block;margin-top:1.5rem;font-weight:700}
     </style>
 </head>
 <body>
@@ -28,9 +37,10 @@
     <main class="suggest-wrap">
         <section class="suggest-card">
             <p class="eyebrow">READER-POWERED DISCOVERY</p>
-            <h1>Suggest a story.</h1>
-            <p>Found something interesting? Send us the link or paste the article. Our AI will screen it for newsworthiness, substance, originality and source signals, then explain its verdict.</p>
-            <p class="suggest-note">Three new AI evaluations per visitor each day. Rechecking the exact same submission is free. Suggestions are not automatically added to the edition.</p>
+            <h1>GOT A STORY WE MISSED?</h1>
+            <h2>Put it on our radar.</h2>
+            <p>Suggest an article. Our AI will explain whether it's worth considering for NEWSFLASH. If it isn't, we'll tell you why.</p>
+            <p class="suggest-note">Three new AI evaluations per visitor each day. Rechecking the exact same submission is free. Only stories marked worth considering appear in the reader picks below; this does not automatically add them to the daily edition.</p>
             {% if error %}<div class="suggest-error" role="alert">{{ error }}</div>{% endif %}
             {% if result %}
             <div class="suggest-result" role="status">
@@ -49,6 +59,20 @@
                 </label>
                 <button type="submit">EVALUATE ARTICLE</button>
             </form>
+        </section>
+
+        <section class="selected-articles" aria-label="Selected reader-submitted articles">
+            <p class="eyebrow">THE COMMUNITY FRONT PAGE</p>
+            <h2>Reader picks</h2>
+            <p>Articles submitted by readers that passed the initial NEWSFLASH screening.</p>
+            {% for article in selected_articles %}
+            <article class="selected-article">
+                <a href="{{ article.article_url }}" target="_blank" rel="noopener noreferrer">{{ article.article_url }}</a>
+                <p>{{ article.explanation }}</p>
+            </article>
+            {% else %}
+            <p class="suggest-note">No reader picks have made the list yet. Be the first to put a story on our radar.</p>
+            {% endfor %}
         </section>
         <a class="suggest-back" href="/">← BACK TO TODAY'S EDITION</a>
     </main>
