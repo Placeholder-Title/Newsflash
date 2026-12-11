@@ -3251,3 +3251,27 @@ button:active,
     background-position: left center !important;
     background-repeat: repeat-x !important;
 }
+
+
+/* Reader-submitted story entry point */
+.reader-suggestion-promo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin: 1.5rem 0 2rem;
+    padding: 1.25rem 1.5rem;
+    border: 3px solid #171717;
+    border-radius: 20px;
+    background: #e5f2e8;
+    box-shadow: 5px 5px 0 #171717;
+}
+.reader-suggestion-promo h2 {
+    margin: .2rem 0;
+    font-family: 'Lilita One', sans-serif;
+}
+.reader-suggestion-promo p:not(.eyebrow) { margin: .25rem 0 0; }
+.reader-suggestion-promo .read-button { flex-shrink: 0; }
+@media (max-width: 620px) {
+    .reader-suggestion-promo { align-items: flex-start; flex-direction: column; }
+}
