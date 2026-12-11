@@ -2191,6 +2191,81 @@ def index():
 # READER SUGGESTIONS
 # ========================================
 
+def extract_reader_article_metadata(article_url):
+    """Fetch publisher metadata, with HTML Open Graph fallbacks for older/JS-heavy pages."""
+    from html.parser import HTMLParser
+    from urllib.parse import urlsplit
+
+    class MetadataParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.values = {}
+            self.in_title = False
+            self.title_text = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag.lower() == "title":
+                self.in_title = True
+            if tag.lower() == "meta":
+                key = (attrs.get("property") or attrs.get("name") or "").strip().lower()
+                value = (attrs.get("content") or "").strip()
+                if key and value and key not in self.values:
+                    self.values[key] = value
+
+        def handle_endtag(self, tag):
+            if tag.lower() == "title":
+                self.in_title = False
+
+        def handle_data(self, data):
+            if self.in_title and data.strip():
+                self.title_text.append(data.strip())
+
+    parsed = urlsplit(article_url)
+    downloaded = trafilatura.fetch_url(article_url)
+    metadata = trafilatura.extract_metadata(downloaded or "") if downloaded else None
+    parser = MetadataParser()
+    if downloaded:
+        try:
+            parser.feed(downloaded)
+        except Exception:
+            pass
+
+    values = parser.values
+    title = (
+        (getattr(metadata, "title", None) or "").strip()
+        or values.get("og:title", "")
+        or values.get("twitter:title", "")
+        or " ".join(parser.title_text)
+    )
+    source = (
+        (getattr(metadata, "sitename", None) or "").strip()
+        or values.get("og:site_name", "")
+        or (parsed.hostname or "").replace("www.", "")
+    )
+    author = (
+        (getattr(metadata, "author", None) or "").strip()
+        or values.get("author", "")
+        or values.get("article:author", "")
+    )
+    summary = (
+        (getattr(metadata, "description", None) or "").strip()
+        or values.get("og:description", "")
+        or values.get("description", "")
+    )
+    article_text = trafilatura.extract(
+        downloaded or "", include_comments=False, include_tables=False
+    ) or ""
+    return {
+        "downloaded": downloaded or "",
+        "title": title[:400],
+        "source": source[:160],
+        "author": author[:160],
+        "summary": summary[:700],
+        "text": article_text[:8000],
+    }
+
+
 @app.route("/suggest", methods=["GET", "POST"])
 def suggest_article():
     result = None
@@ -2229,23 +2304,22 @@ def suggest_article():
                     error = "Please enter a valid http or https article link."
                 else:
                     try:
-                        downloaded = trafilatura.fetch_url(article_url)
-                        metadata = trafilatura.extract_metadata(downloaded or "") if downloaded else None
-                        if metadata:
-                            article_title = (metadata.title or "").strip()[:400]
-                            article_source = (metadata.sitename or parsed.hostname or "").strip()[:160]
-                            article_author = (metadata.author or "").strip()[:160]
-                            article_summary = (metadata.description or "").strip()[:700]
+                        metadata = extract_reader_article_metadata(article_url)
+                        article_title = metadata["title"]
+                        article_source = metadata["source"]
+                        article_author = metadata["author"]
+                        article_summary = metadata["summary"]
                         if not article_text:
-                            article_text = trafilatura.extract(downloaded or "", include_comments=False, include_tables=False) or ""
+                            article_text = metadata["text"]
                     except Exception:
+                        app.logger.exception("Could not extract reader article metadata")
                         if not article_text:
                             article_text = ""
                     article_text = article_text[:8000]
                     if not pasted_text and len(article_text) < 250:
                         error = "I couldn't extract enough readable text from that page. Paste the article text instead."
                     if not article_title:
-                        article_title = (parsed.hostname or "Reader-submitted story").replace("www.", "")
+                        article_title = (parsed.hostname or "Untitled article").replace("www.", "")
             if not error:
                 import hashlib
                 fingerprint = hashlib.sha256((article_url + "\n" + article_text).encode("utf-8")).hexdigest()
@@ -2320,11 +2394,40 @@ def suggest_article():
                ORDER BY selected_at DESC
                LIMIT 20"""
         ).fetchall()
+
+        # Backfill older accepted submissions that were saved before title
+        # extraction was added. Each successful fetch is persisted, so it is
+        # not repeated on every page view.
+        display_articles = []
+        for row in selected_articles:
+            article = dict(row)
+            if not (article.get("article_title") or "").strip():
+                try:
+                    metadata = extract_reader_article_metadata(article["article_url"])
+                    article.update({
+                        "article_title": metadata["title"] or "Untitled article",
+                        "article_source": article.get("article_source") or metadata["source"],
+                        "article_author": article.get("article_author") or metadata["author"],
+                        "article_summary": article.get("article_summary") or metadata["summary"],
+                    })
+                    conn.execute(
+                        """UPDATE reader_suggestions
+                           SET article_title = ?, article_source = ?, article_author = ?, article_summary = ?
+                           WHERE article_url = ? AND verdict = 'WORTH CONSIDERING'""",
+                        (article["article_title"], article["article_source"],
+                         article["article_author"], article["article_summary"],
+                         article["article_url"]),
+                    )
+                except Exception:
+                    app.logger.exception("Could not backfill reader article metadata")
+                    article["article_title"] = "Untitled article"
+            display_articles.append(article)
+
     return render_template(
         "suggest.html",
         result=result,
         error=error,
-        selected_articles=[dict(row) for row in selected_articles],
+        selected_articles=display_articles,
     )
 
 
