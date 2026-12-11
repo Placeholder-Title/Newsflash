@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   if (window.NEWSFLASH_DOPAMINE_ENABLED === false) return;
-  const XP_KEY = "newsflash_dopamine_last_xp_v1", LEVEL_KEY = "newsflash_dopamine_last_level_v1", ARTICLE_KEY = "newsflash_dopamine_last_articles_v1", SESSION_KEY = "newsflash_dopamine_session_reads_v1";
+  const XP_KEY = "newsflash_dopamine_last_xp_v1", LEVEL_KEY = "newsflash_dopamine_last_level_v1", ARTICLE_KEY = "newsflash_dopamine_last_articles_v1", SESSION_KEY = "newsflash_dopamine_session_reads_v1", COSMETIC_KEY = "newsflash_dopamine_cosmetics_v1";
   let refreshPromise = null;
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function layer() { let el=document.getElementById("dopamine-layer"); if(!el){el=document.createElement("div");el.id="dopamine-layer";el.setAttribute("aria-live","polite");document.body.appendChild(el);} return el; }
@@ -31,13 +31,23 @@
     document.querySelectorAll(".xp-progress-fill,.xp-progress-bar-fill,#xp-progress-fill").forEach(el=>{el.classList.remove("dopamine-progress-pulse");void el.offsetWidth;el.classList.add("dopamine-progress-pulse");});
     document.querySelectorAll(".article-card.article-is-read").forEach(card=>{if(card.dataset.dopamineRead==="1")return;card.dataset.dopamineRead="1";card.classList.add("dopamine-article-read");});
   }
+  function animateXP(value) {
+    const el=document.getElementById("xp-total");if(!el)return;
+    const start=Number(el.textContent.replace(/,/g,""))||0,end=Number(value)||0;if(start===end)return;
+    const began=performance.now(),duration=650;
+    const tick=now=>{const t=Math.min(1,(now-began)/duration),eased=1-Math.pow(1-t,3);el.textContent=Math.round(start+(end-start)*eased).toLocaleString();if(t<1)requestAnimationFrame(tick);};
+    requestAnimationFrame(tick);
+  }
   async function refresh() {
     if(refreshPromise)return refreshPromise;
     refreshPromise=(async()=>{try{
       const r=await fetch("/api/me/stats",{credentials:"same-origin",cache:"no-store"});if(!r.ok)return;const d=await r.json();
       const xp=Number(d.xp||0),level=Number(d.level||1),articles=Number(d.articles_read||0),oldXP=localStorage.getItem(XP_KEY),oldLevel=Number(localStorage.getItem(LEVEL_KEY)||1),oldArticles=Number(localStorage.getItem(ARTICLE_KEY)||articles);
-      if(oldXP!==null){if(xp>Number(oldXP)){if(level>oldLevel)levelUp(level,d.level_title);else if(!document.querySelector(".article-xp-toast"))toast("+"+(xp-Number(oldXP))+" XP","xp");progressEffects();}
+      if(oldXP!==null){if(xp>Number(oldXP)){if(level>oldLevel)levelUp(level,d.level_title);else if(!document.querySelector(".article-xp-toast"))toast("+"+(xp-Number(oldXP))+" XP","xp");progressEffects();animateXP(xp);}
         if(articles>oldArticles){sessionMilestone(Number(sessionStorage.getItem(SESSION_KEY)||0)+(articles-oldArticles));articleMilestone(articles,oldArticles);}}
+      const cosmetics=d.cosmetic_unlocks||[],oldCosmetics=JSON.parse(localStorage.getItem(COSMETIC_KEY)||"null");
+      if(oldCosmetics!==null)cosmetics.filter(id=>!oldCosmetics.includes(id)).forEach((id,index)=>setTimeout(()=>toast("NEW NAMEPLATE UNLOCKED!","milestone",3000),index*700));
+      localStorage.setItem(COSMETIC_KEY,JSON.stringify(cosmetics));
       localStorage.setItem(XP_KEY,String(xp));localStorage.setItem(LEVEL_KEY,String(level));localStorage.setItem(ARTICLE_KEY,String(articles));
     }catch(e){console.debug("NEWSFLASH dopamine effects unavailable:",e);}finally{refreshPromise=null;}})();
     return refreshPromise;
