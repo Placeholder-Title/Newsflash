@@ -83,6 +83,7 @@ QUIZ_DAILY_GOALS = (
 # Keep these XP thresholds stable: existing readers retain their progress.
 # Each level has a distinct, locally-rendered SVG emblem in profile.html.
 LEVELS = [
+    # Existing thresholds are preserved so current readers keep their progress.
     (1, 0, "Page Turner", "page-turner"),
     (2, 100, "Curious Cat", "curious-cat"),
     (3, 300, "Story Scout", "story-scout"),
@@ -91,6 +92,23 @@ LEVELS = [
     (6, 1600, "World Watcher", "world-watcher"),
     (7, 2400, "Press Maverick", "press-maverick"),
     (8, 3500, "Newsflash Legend", "newsflash-legend"),
+    (9, 4500, "News Sleuth", "news-sleuth"),
+    (10, 5600, "Context Collector", "context-collector"),
+    (11, 6800, "Truth Tracker", "truth-tracker"),
+    (12, 8100, "Global Observer", "global-observer"),
+    (13, 9500, "Media Maven", "media-maven"),
+    (14, 11000, "Story Analyst", "story-analyst"),
+    (15, 12600, "Newsroom Insider", "newsroom-insider"),
+    (16, 14300, "Information Architect", "information-architect"),
+    (17, 16100, "The Explainer", "the-explainer"),
+    (18, 18000, "Knowledge Keeper", "knowledge-keeper"),
+    (19, 20000, "Current Affairs Ace", "current-affairs-ace"),
+    (20, 22100, "Editorial Authority", "editorial-authority"),
+    (21, 24300, "Worldly Oracle", "worldly-oracle"),
+    (22, 26600, "The Fourth Estate", "the-fourth-estate"),
+    (23, 29000, "Press Royalty", "press-royalty"),
+    (24, 31500, "Big Picture Thinker", "big-picture-thinker"),
+    (25, 34100, "NEWSFLASH Icon", "newsflash-icon"),
 ]
 
 
