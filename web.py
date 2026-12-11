@@ -1343,6 +1343,19 @@ def initialise_tracking_database():
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS reader_suggestions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                visitor_id TEXT NOT NULL,
+                submission_hash TEXT NOT NULL,
+                article_url TEXT,
+                verdict TEXT NOT NULL,
+                explanation TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(visitor_id, submission_hash)
+            );
+            CREATE INDEX IF NOT EXISTS idx_reader_suggestions_visitor_date
+                ON reader_suggestions(visitor_id, created_at);
+
             CREATE TABLE IF NOT EXISTS streak_milestone_emails (
                 visitor_id TEXT NOT NULL REFERENCES visitors(visitor_id) ON DELETE CASCADE,
                 milestone_days INTEGER NOT NULL,
@@ -2171,6 +2184,96 @@ def index():
         is_signed_in=bool(g.authenticated_user),
         saved_article_ids=saved_article_ids,
     )
+
+# ========================================
+# READER SUGGESTIONS
+# ========================================
+
+@app.route("/suggest", methods=["GET", "POST"])
+def suggest_article():
+    result = None
+    error = None
+    if request.method == "POST":
+        if not valid_auth_csrf():
+            abort(400, "Your form expired. Refresh and try again.")
+        article_url = (request.form.get("article_url") or "").strip()[:1500]
+        pasted_text = (request.form.get("article_text") or "").strip()
+        if len(pasted_text) > 8000:
+            error = "Please keep pasted text under 8,000 characters."
+        elif not article_url and len(pasted_text) < 250:
+            error = "Paste the article text or provide a link and enough article text to evaluate."
+        else:
+            article_text = pasted_text
+            if article_url:
+                from urllib.parse import urlsplit
+                parsed = urlsplit(article_url)
+                if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                    error = "Please enter a valid http or https article link."
+                elif not article_text:
+                    try:
+                        downloaded = trafilatura.fetch_url(article_url)
+                        article_text = trafilatura.extract(downloaded or "", include_comments=False, include_tables=False) or ""
+                    except Exception:
+                        article_text = ""
+                    article_text = article_text[:8000]
+                    if len(article_text) < 250:
+                        error = "I couldn't extract enough readable text from that page. Paste the article text instead."
+            if not error:
+                import hashlib
+                fingerprint = hashlib.sha256((article_url + "\n" + article_text).encode("utf-8")).hexdigest()
+                visitor_id = g.visitor_id
+                with get_db() as conn:
+                    cached = conn.execute(
+                        "SELECT verdict, explanation FROM reader_suggestions WHERE visitor_id = ? AND submission_hash = ?",
+                        (visitor_id, fingerprint),
+                    ).fetchone()
+                    if cached:
+                        result = {"verdict": cached["verdict"], "explanation": cached["explanation"], "cached": True}
+                    else:
+                        used = conn.execute(
+                            "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(created_at) = date('now')",
+                            (visitor_id,),
+                        ).fetchone()[0]
+                        # Three fresh AI evaluations per visitor per UTC day; cached
+                        # repeats are free and do not consume the quota.
+                        if used >= 3:
+                            error = "You've used today's three free evaluations. Try again tomorrow."
+                        else:
+                            try:
+                                client = OpenAI()
+                                prompt = (
+                                    "You are NEWSFLASH's cautious editorial screening assistant. Evaluate the supplied "
+                                    "article for whether it merits consideration in a curated daily news edition. "
+                                    "Assess newsworthiness, public relevance, reporting substance, source credibility "
+                                    "based only on supplied evidence, originality, and obvious paywall/access issues. "
+                                    "Do not pretend to verify facts or publisher reputation if the text does not support it. "
+                                    "Return exactly two lines: VERDICT: WORTH CONSIDERING or VERDICT: NOT RECOMMENDED; "
+                                    "REASON: one concise, specific explanation. If evidence is insufficient, say so. "
+                                    "This is a recommendation, not automatic publication.\n\n"
+                                    f"URL: {article_url or 'Not supplied'}\nARTICLE TEXT:\n{article_text[:8000]}"
+                                )
+                                response = client.responses.create(
+                                    model=os.environ.get("NEWSFLASH_SUGGESTION_MODEL", "gpt-6-mini"),
+                                    input=prompt,
+                                    max_output_tokens=180,
+                                )
+                                output = (response.output_text or "").strip()
+                                lines = [line.strip() for line in output.splitlines() if line.strip()]
+                                verdict_line = next((line for line in lines if line.upper().startswith("VERDICT:")), "")
+                                explanation_line = next((line for line in lines if line.upper().startswith("REASON:")), "")
+                                verdict = "WORTH CONSIDERING" if "WORTH CONSIDERING" in verdict_line.upper() else "NOT RECOMMENDED"
+                                explanation = explanation_line.partition(":")[2].strip()[:700] or "The article did not provide enough evidence for a confident recommendation."
+                                with get_db() as conn:
+                                    conn.execute(
+                                        "INSERT OR IGNORE INTO reader_suggestions (visitor_id, submission_hash, article_url, verdict, explanation, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                                        (visitor_id, fingerprint, article_url, verdict, explanation, datetime.now(timezone.utc).isoformat()),
+                                    )
+                                result = {"verdict": verdict, "explanation": explanation, "cached": False}
+                            except Exception:
+                                app.logger.exception("Reader article evaluation failed")
+                                error = "The evaluator is temporarily unavailable. Please try again later."
+    return render_template("suggest.html", result=result, error=error)
+
 
 # ========================================
 # IMPACT PAGE
