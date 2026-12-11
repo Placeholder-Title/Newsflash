@@ -2256,6 +2256,15 @@ def suggest_article():
                         (visitor_id, fingerprint),
                     ).fetchone()
                     if cached:
+                        conn.execute(
+                            """UPDATE reader_suggestions
+                               SET article_title = COALESCE(NULLIF(article_title, ''), ?),
+                                   article_source = COALESCE(NULLIF(article_source, ''), ?),
+                                   article_author = COALESCE(NULLIF(article_author, ''), ?),
+                                   article_summary = COALESCE(NULLIF(article_summary, ''), ?)
+                               WHERE visitor_id = ? AND submission_hash = ?""",
+                            (article_title, article_source, article_author, article_summary, visitor_id, fingerprint),
+                        )
                         result = {"verdict": cached["verdict"], "explanation": cached["explanation"], "cached": True}
                     else:
                         used = conn.execute(
