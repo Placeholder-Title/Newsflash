@@ -76,19 +76,12 @@
       localStorage.setItem("newsflash_dopamine_achievements_v1",JSON.stringify(ids));
     }catch(e){console.debug("Achievement celebration unavailable:",e);}
   }
-  function showLuckyCookie() {
-    const part=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("newsflash_lucky_xp="));
-    if(!part)return;
-    document.cookie="newsflash_lucky_xp=; Max-Age=0; path=/; SameSite=Lax";
-    const amount=Number(part.split("=")[1]||5);
-    toast("LUCKY FIND! +"+amount+" BONUS XP","milestone",3000);
-  }
   window.NewsflashDopamine={refresh:refresh,quizResult:quizResult,xpChanged:refresh};
   window.addEventListener("newsflash:quiz-complete",e=>quizResult(e.detail));
   window.addEventListener("newsflash:xp-change",()=>{refresh();checkAchievements();});
   window.addEventListener("newsflash:quiz-complete",checkAchievements);
-  window.addEventListener("focus",()=>{refresh();checkAchievements();showLuckyCookie();});
-  window.addEventListener("pageshow",()=>{refresh();progressEffects();checkAchievements();showLuckyCookie();});
+  window.addEventListener("focus",()=>{refresh();checkAchievements();});
+  window.addEventListener("pageshow",()=>{refresh();progressEffects();checkAchievements();});
   const observer=new MutationObserver(()=>document.querySelectorAll(".article-xp-toast").forEach(el=>el.classList.add("dopamine-xp-pop")));
   observer.observe(document.documentElement,{childList:true,subtree:true});
   const quizContent=document.getElementById("quiz-content");
@@ -110,7 +103,5 @@
     });
     quizObserver.observe(quizContent,{childList:true,subtree:true});
   }
-  window.addEventListener("focus",showLuckyCookie);
-  window.addEventListener("pageshow",showLuckyCookie);
-  refresh();progressEffects();checkAchievements();showLuckyCookie();
+  refresh();progressEffects();checkAchievements();
 })();
