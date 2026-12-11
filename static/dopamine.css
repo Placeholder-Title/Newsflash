@@ -35,3 +35,5 @@
 .dopamine-achievement-spark{position:fixed;right:24px;top:22%;z-index:10053;color:#e17a36;font-size:2.4rem;pointer-events:none;animation:dopamine-spark-pop 1.1s ease-out forwards}@keyframes dopamine-spark-pop{to{transform:translateY(-45px) rotate(90deg) scale(1.5);opacity:0}}
 
 .xp-total-number{display:inline-block;transform-origin:center}.xp-total-number.dopamine-number-pop{animation:dopamine-number-pop .45s cubic-bezier(.2,1.7,.4,1)}@keyframes dopamine-number-pop{50%{transform:scale(1.16);color:#e17a36}}
+
+.quiz-option.dopamine-answer-selected{animation:dopamine-answer-tap .32s cubic-bezier(.2,1.7,.4,1);background:#dcebdc!important;border-color:#171717!important}@keyframes dopamine-answer-tap{40%{transform:scale(1.025)}75%{transform:scale(.99)}}
