@@ -741,7 +741,11 @@ def purge_articles_older_than_two_days(conn: sqlite3.Connection, reference_date:
             # Remove article-dependent editorial/cache rows explicitly. Reader
             # activity tables intentionally retain their historical article IDs.
             old_ids = [row[0] for row in conn.execute(
-                "SELECT id FROM articles WHERE date(COALESCE(published_at, first_seen_at)) < ?",
+                "SELECT id FROM articles
+                 WHERE (CASE
+                    WHEN date(published_at) IS NOT NULL THEN date(published_at)
+                    ELSE date(first_seen_at)
+                 END) < ?",
                 (cutoff,),
             ).fetchall()]
             if not old_ids:
