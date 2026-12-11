@@ -60,15 +60,33 @@
     try {
       const r=await fetch("/api/me/achievement-unlocks",{credentials:"same-origin",cache:"no-store"});
       if(!r.ok)return;
-      const data=await r.json(), items=data.unlocks||[];
-      const ids=items.map(x=>x.id), prior=JSON.parse(localStorage.getItem("newsflash_dopamine_achievements_v1")||"null");
-      if(prior===null){localStorage.setItem("newsflash_dopamine_achievements_v1",JSON.stringify(ids));return;}
-      const fresh=items.filter(x=>!prior.includes(x.id));
-      fresh.forEach((item,index)=>setTimeout(()=>{toast("ACHIEVEMENT UNLOCKED: "+item.name,"milestone",3400);const root=layer();const spark=document.createElement("span");spark.className="dopamine-achievement-spark";spark.textContent="✦";root.appendChild(spark);setTimeout(()=>spark.remove(),1200);},index*900));
-      localStorage.setItem("newsflash_dopamine_achievements_v1",JSON.stringify(ids));
+      const data=await r.json();
+      if(data.authenticated!==true)return;
+      const items=data.unlocks||[];
+      const baselineKey="newsflash_dopamine_achievement_baseline_v2";
+      const seenKey="newsflash_dopamine_achievement_seen_v2";
+      let baseline=Number(localStorage.getItem(baselineKey)||0);
+      let seen=JSON.parse(localStorage.getItem(seenKey)||"[]");
+      if(!baseline){
+        baseline=Date.now();
+        localStorage.setItem(baselineKey,String(baseline));
+        localStorage.setItem(seenKey,JSON.stringify(items.map(x=>x.id)));
+        return;
+      }
+      const fresh=items.filter(item=>{
+        const unlockedAt=Date.parse(item.unlocked_at||"");
+        return Number.isFinite(unlockedAt)&&unlockedAt>=baseline&&!seen.includes(item.id);
+      });
+      fresh.forEach((item,index)=>setTimeout(()=>{
+        toast("ACHIEVEMENT UNLOCKED: "+item.name,"milestone",3400);
+        const root=layer();const spark=document.createElement("span");
+        spark.className="dopamine-achievement-spark";spark.textContent="✦";
+        root.appendChild(spark);setTimeout(()=>spark.remove(),1200);
+      },index*900));
+      localStorage.setItem(seenKey,JSON.stringify([...new Set([...seen,...items.map(x=>x.id)])]));
     }catch(e){console.debug("Achievement celebration unavailable:",e);}
   }
-  function showLuckyCookie() {
+    function showLuckyCookie() {
     const part=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("newsflash_lucky_xp="));
     if(!part)return;
     document.cookie="newsflash_lucky_xp=; Max-Age=0; path=/; SameSite=Lax";
