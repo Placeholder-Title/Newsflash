@@ -77,15 +77,15 @@
   window.addEventListener("newsflash:quiz-complete",e=>quizResult(e.detail));
   window.addEventListener("newsflash:xp-change",()=>{refresh();checkAchievements();});
   window.addEventListener("newsflash:quiz-complete",checkAchievements);
-  window.addEventListener("focus",refresh);
-  window.addEventListener("pageshow",()=>{refresh();progressEffects();});
+  window.addEventListener("focus",()=>{refresh();checkAchievements();showLuckyCookie();});
+  window.addEventListener("pageshow",()=>{refresh();progressEffects();checkAchievements();showLuckyCookie();});
   const observer=new MutationObserver(()=>document.querySelectorAll(".article-xp-toast").forEach(el=>el.classList.add("dopamine-xp-pop")));
   observer.observe(document.documentElement,{childList:true,subtree:true});
   const quizContent=document.getElementById("quiz-content");
   if(quizContent){
     const quizObserver=new MutationObserver(()=>{
       const result=quizContent.querySelector(".quiz-result");
-      if(!result||quizContent.dataset.dopamineCelebrated==="1")return;
+      if(!result||quizContent.dataset.dopamineCelebrated==="1"||quizContent.textContent.includes("You already completed this quiz."))return;
       const match=result.textContent.match(/(\d+)\s*\/\s*(\d+)/);
       if(!match)return;
       quizContent.dataset.dopamineCelebrated="1";
