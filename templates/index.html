@@ -183,6 +183,15 @@ window.addEventListener("pageshow", updateHomeStats);
         </div>
     </section>
 
+    <section class="reader-suggestion-promo" aria-label="Suggest a story">
+        <div>
+            <p class="eyebrow">GOT A STORY WE MISSED?</p>
+            <h2>Put it on our radar.</h2>
+            <p>Suggest an article. Our AI will explain whether it's worth considering.</p>
+        </div>
+        <a href="{{ url_for('suggest_article') }}" class="read-button">SUGGEST AN ARTICLE <span>→</span></a>
+    </section>
+
     <section class="articles">
 
         <section class="feed-tools" aria-label="Explore today's edition">
