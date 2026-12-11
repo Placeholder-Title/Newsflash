@@ -18,6 +18,7 @@ import feedparser
 import requests
 from openai import OpenAI
 from quiz_engine import generate_edition_quizzes
+from retention import ensure_article_retention_schema
 
 BASE_DIR = Path(__file__).resolve().parent
 SOURCES_FILE = BASE_DIR / "sources.json"
@@ -914,6 +915,7 @@ def main() -> int:
 
     conn = connect_db()
     initialise_database(conn)
+    ensure_article_retention_schema(conn)
     try:
         if args.list_edition:
             show_edition(conn)
