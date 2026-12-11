@@ -54,12 +54,47 @@
     if(score===total){panel.classList.add("dopamine-screen-pop");toast("QUIZ PERFECTED!","milestone",2400);}
     refresh();
   }
+  async function checkAchievements() {
+    try {
+      const r=await fetch("/api/me/achievement-unlocks",{credentials:"same-origin",cache:"no-store"});
+      if(!r.ok)return;
+      const data=await r.json(), items=data.unlocks||[];
+      const ids=items.map(x=>x.id), prior=JSON.parse(localStorage.getItem("newsflash_dopamine_achievements_v1")||"null");
+      if(prior===null){localStorage.setItem("newsflash_dopamine_achievements_v1",JSON.stringify(ids));return;}
+      const fresh=items.filter(x=>!prior.includes(x.id));
+      fresh.forEach((item,index)=>setTimeout(()=>{toast("ACHIEVEMENT UNLOCKED: "+item.name,"milestone",3400);const root=layer();const spark=document.createElement("span");spark.className="dopamine-achievement-spark";spark.textContent="✦";root.appendChild(spark);setTimeout(()=>spark.remove(),1200);},index*900));
+      localStorage.setItem("newsflash_dopamine_achievements_v1",JSON.stringify(ids));
+    }catch(e){console.debug("Achievement celebration unavailable:",e);}
+  }
+  function showLuckyCookie() {
+    const part=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("newsflash_lucky_xp="));
+    if(!part)return;
+    document.cookie="newsflash_lucky_xp=; Max-Age=0; path=/; SameSite=Lax";
+    const amount=Number(part.split("=")[1]||5);
+    toast("LUCKY FIND! +"+amount+" BONUS XP","milestone",3000);
+  }
   window.NewsflashDopamine={refresh:refresh,quizResult:quizResult,xpChanged:refresh};
   window.addEventListener("newsflash:quiz-complete",e=>quizResult(e.detail));
-  window.addEventListener("newsflash:xp-change",refresh);
+  window.addEventListener("newsflash:xp-change",()=>{refresh();checkAchievements();});
+  window.addEventListener("newsflash:quiz-complete",checkAchievements);
   window.addEventListener("focus",refresh);
   window.addEventListener("pageshow",()=>{refresh();progressEffects();});
   const observer=new MutationObserver(()=>document.querySelectorAll(".article-xp-toast").forEach(el=>el.classList.add("dopamine-xp-pop")));
   observer.observe(document.documentElement,{childList:true,subtree:true});
-  refresh();progressEffects();
+  const quizContent=document.getElementById("quiz-content");
+  if(quizContent){
+    const quizObserver=new MutationObserver(()=>{
+      const result=quizContent.querySelector(".quiz-result");
+      if(!result||quizContent.dataset.dopamineCelebrated==="1")return;
+      const match=result.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+      if(!match)return;
+      quizContent.dataset.dopamineCelebrated="1";
+      quizResult({score:Number(match[1]),total:Number(match[2])});
+      checkAchievements();
+    });
+    quizObserver.observe(quizContent,{childList:true,subtree:true});
+  }
+  window.addEventListener("focus",showLuckyCookie);
+  window.addEventListener("pageshow",showLuckyCookie);
+  refresh();progressEffects();checkAchievements();showLuckyCookie();
 })();
