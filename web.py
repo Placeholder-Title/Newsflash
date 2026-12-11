@@ -3229,7 +3229,7 @@ def my_stats():
 @app.route("/api/me/achievement-unlocks")
 def my_achievement_unlocks():
     if not g.authenticated_user:
-        return {"unlocks": []}
+        return {"authenticated": False, "unlocks": []}
     with get_db() as conn:
         evaluate_achievements(conn, g.visitor_id)
         rows = conn.execute(
@@ -3240,7 +3240,7 @@ def my_achievement_unlocks():
             (g.visitor_id,),
         ).fetchall()
     definitions = {item["id"]: item for item in ACHIEVEMENTS}
-    return {"unlocks": [
+    return {"authenticated": True, "unlocks": [
         {"id": row["achievement_id"],
          "name": definitions.get(row["achievement_id"], {}).get("name", "Achievement unlocked"),
          "xp": definitions.get(row["achievement_id"], {}).get("xp", 0),
