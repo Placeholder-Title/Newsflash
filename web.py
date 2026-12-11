@@ -3214,9 +3214,14 @@ def my_stats():
 
     level_info = get_level_info(total_xp)
 
+    cosmetic_unlocks = [
+        item["id"] for item in COSMETICS["nameplates"]
+        if total_xp >= int(item.get("threshold", 0))
+    ]
     return {
         "articles_read": articles_read,
         "xp": total_xp,
+        "cosmetic_unlocks": cosmetic_unlocks,
         **level_info,
     }
 
