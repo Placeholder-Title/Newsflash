@@ -3275,3 +3275,10 @@ button:active,
 @media (max-width: 620px) {
     .reader-suggestion-promo { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Reader-submitted articles control beside saved articles */
+.reader-submitted-link{display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border:2px solid var(--ink);border-radius:7px;background:#dcebdc;color:var(--ink);font:700 .7rem "Fredoka",sans-serif;text-decoration:none;white-space:nowrap;transition:transform .16s,box-shadow .16s,background .16s}
+.reader-submitted-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.reader-submitted-link:hover{transform:translateY(-2px);box-shadow:2px 3px 0 var(--ink);background:#c6dfcb}
+@media(max-width:600px){.feed-filter-actions{flex-wrap:wrap;gap:6px}.reader-submitted-link,.saved-stories-link{font-size:.65rem;padding:4px 6px}}
