@@ -208,6 +208,10 @@
         {% endif %}
     </section>
 
+    <div class="leaderboard-all-link" style="display:flex;justify-content:center;margin:22px 0 34px;">
+        <a href="{{ url_for('leaderboard_all') }}" class="leaderboard-join-button">VIEW EVERY ACCOUNT'S STANDING <span aria-hidden="true">→</span></a>
+    </div>
+
     {% if current_xp == 0 %}
         <section class="leaderboard-join">
             <p class="eyebrow">YOUR JOURNEY STARTS HERE</p>
