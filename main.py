@@ -725,7 +725,6 @@ def choose_edition_articles(conn: sqlite3.Connection, edition_date: str) -> list
             f"Only {len(candidates)} scored candidates available; need {ARTICLES_PER_EDITION}."
         )
 
-    client = get_openai_client()
     payload = [{
         "id": row["id"],
         "title": row["title"],
@@ -781,6 +780,7 @@ Candidates:
         return fallback_choose_edition_articles(candidates)
 
     try:
+        client = get_openai_client()
         result = call_json(
             client, prompt,
             schema=EDITION_SCHEMA,
