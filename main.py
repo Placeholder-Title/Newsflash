@@ -35,8 +35,8 @@ SCREENING_BATCH_SIZE = 20
 MAX_SCREENING_PER_CYCLE = 1000
 SCORING_BATCH_SIZE = 5
 MAX_SCORING_PER_CYCLE = 150
-MAX_DAILY_AI_INPUT_TOKENS = max(100_000, int(os.environ.get("MAX_DAILY_AI_INPUT_TOKENS", "1000000")))
-MAX_DAILY_AI_OUTPUT_TOKENS = max(10_000, int(os.environ.get("MAX_DAILY_AI_OUTPUT_TOKENS", "100000")))
+MAX_DAILY_AI_INPUT_TOKENS = max(250_000, int(os.environ.get("MAX_DAILY_AI_INPUT_TOKENS", "3000000")))
+MAX_DAILY_AI_OUTPUT_TOKENS = max(50_000, int(os.environ.get("MAX_DAILY_AI_OUTPUT_TOKENS", "500000")))
 SELECTION_POOL_SIZE = 150
 SCORING_RETRY_BASE_MINUTES = 10
 SCORING_RETRY_MAX_MINUTES = 240
@@ -44,9 +44,9 @@ EDITION_RETRY_SECONDS = 900
 # Keep this budget unavailable to routine screening/scoring so the final edition
 # selection can still run. The publisher may use this reserve in addition to the
 # normal daily scoring budget.
-EDITION_INPUT_RESERVE = 50_000
+EDITION_INPUT_RESERVE = 200_000
 # Protect enough output for the final editorial decision, including reasoning tokens.
-EDITION_OUTPUT_RESERVE = 12_000
+EDITION_OUTPUT_RESERVE = 20_000
 
 ARTICLE_SCORE_SCHEMA = {
     "type": "object",
@@ -90,8 +90,14 @@ EDITION_SCHEMA = {
             "minItems": ARTICLES_PER_EDITION,
             "maxItems": ARTICLES_PER_EDITION,
         },
+        "lighthearted_article_ids": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "minItems": 2,
+            "maxItems": 5,
+        },
     },
-    "required": ["article_ids"],
+    "required": ["article_ids", "lighthearted_article_ids"],
     "additionalProperties": False,
 }
 
@@ -500,11 +506,11 @@ international affairs, India, culture and overlooked stories. Reject clickbait, 
 celebrity gossip and repetition. Do not favour a publisher merely because it appears often. Use only supplied text.
 Give every ID one priority integer from 1 (low value) to 10 (exceptional). Return exactly one result per ID.
 Stories: {json.dumps(payload,ensure_ascii=False)}"""
-        ri=max(1500,(len(prompt)+2)//3); ro=700
+        ri=max(3000,(len(prompt)+1)//2); ro=1500
         if not reserve_token_budget(conn,day,ri,ro):
             logging.warning("Daily AI token budget reached during screening."); break
         try:
-            result=call_json(client,prompt,SCREENING_SCHEMA,"newsflash_article_screen",max_output_tokens=700,
+            result=call_json(client,prompt,SCREENING_SCHEMA,"newsflash_article_screen",max_output_tokens=1500,
                 usage_callback=lambda usage,ri=ri,ro=ro:record_scoring_usage(conn,day,usage,ri,ro))
             found={int(x["id"]):int(x["priority"]) for x in result.get("articles",[])}
             if set(found)!={r["id"] for r in batch} or any(v<1 or v>10 for v in found.values()):
@@ -555,11 +561,11 @@ Score interest, novelty and significance as integers 1-10. Include exactly one r
 Write an editorial reason (max 18 words), neutral factual summary (two short sentences, max 45 words),
 and exactly two concise why-important lines separated by newline. Never guess missing facts.
 Articles: {json.dumps(payload,ensure_ascii=False)}"""
-        ri=max(2200,(len(prompt)+2)//3); ro=2500
+        ri=max(4000,(len(prompt)+1)//2); ro=5000
         if not reserve_token_budget(conn,day,ri,ro):
             logging.warning("Daily token budget reached during deep scoring; candidates queued."); break
         try:
-            result=call_json(client,prompt,ARTICLE_SCORE_SCHEMA,"newsflash_article_scores",max_output_tokens=2500,
+            result=call_json(client,prompt,ARTICLE_SCORE_SCHEMA,"newsflash_article_scores",max_output_tokens=5000,
                 usage_callback=lambda usage,ri=ri,ro=ro:record_scoring_usage(conn,day,usage,ri,ro))
             items=result.get("articles")
             if not isinstance(items,list) or len(items)!=len(batch): raise ValueError("Wrong detailed result count.")
@@ -755,21 +761,24 @@ Editorial goals:
 - Prefer a varied edition: world affairs, India, science, technology, environment,
   culture and other meaningful topics where available.
 - Include a balance of serious consequential reporting and surprising/overlooked stories.
+- At least TWO of the 25 selected stories MUST be genuinely fun and lighthearted: uplifting, amusing, whimsical, quirky, delightful human-interest, animal stories, playful science, or charming cultural discoveries. These should feel like a refreshing break from heavy news, not merely stories with an unusual headline.
+- Do not count celebrity gossip, clickbait, tragedy, outrage, or sensationalism as lighthearted. Do not force a story to qualify if its supplied facts do not support that classification.
+- Return 2–5 IDs from the selected edition in lighthearted_article_ids to explicitly identify the fun stories. Every ID in that list must also appear in article_ids.
 - Avoid selecting multiple articles about the same event, announcement or underlying story.
 - Avoid near-duplicate headlines even when they come from different publishers.
 - Do not select an article solely because its numeric score is high.
 - Do not overfill the edition with one category or one publisher.
 - Do not invent stories or IDs.
 
-Return ONLY JSON:
-{{"article_ids": [id1, id2, ...]}}
-Return exactly {ARTICLES_PER_EDITION} distinct IDs, all from the supplied candidates.
+Return ONLY JSON with exactly these two fields:
+{{"article_ids": [exactly 25 distinct IDs], "lighthearted_article_ids": [2 to 5 IDs from article_ids]}}
+Return exactly {ARTICLES_PER_EDITION} distinct article_ids, all from the supplied candidates. At least two selected stories must genuinely satisfy the lighthearted criteria above.
 Candidates:
 {json.dumps(payload, ensure_ascii=False)}
 """
     day = edition_date
-    reserve_input = max(1800, (len(prompt) + 2) // 3)
-    reserve_output = 6_000
+    reserve_input = max(50_000, (len(prompt) + 1) // 2)
+    reserve_output = 16_000
     if not reserve_token_budget(conn, day, reserve_input, reserve_output, for_edition=True):
         usage = daily_scoring_usage(conn, day)
         logging.warning(
@@ -785,7 +794,7 @@ Candidates:
             client, prompt,
             schema=EDITION_SCHEMA,
             schema_name="newsflash_daily_edition",
-            max_output_tokens=6_000,
+            max_output_tokens=16_000,
             usage_callback=lambda usage: record_scoring_usage(
                 conn, day, usage, reserve_input, reserve_output
             ),
@@ -795,6 +804,7 @@ Candidates:
         logging.exception("AI edition selection failed; using deterministic fallback.")
         return fallback_choose_edition_articles(candidates)
     ids = result.get("article_ids", [])
+    lighthearted_ids = result.get("lighthearted_article_ids", [])
     valid_ids = {row["id"] for row in candidates}
     chosen = []
     for value in ids:
@@ -804,6 +814,18 @@ Candidates:
             continue
         if article_id in valid_ids and article_id not in chosen:
             chosen.append(article_id)
+    valid_lighthearted_ids = []
+    for value in lighthearted_ids:
+        try:
+            article_id = int(value)
+        except (TypeError, ValueError):
+            continue
+        if article_id in chosen and article_id not in valid_lighthearted_ids:
+            valid_lighthearted_ids.append(article_id)
+    if len(valid_lighthearted_ids) < 2:
+        logging.warning("AI selected fewer than two valid lighthearted stories; using deterministic fallback.")
+        return fallback_choose_edition_articles(candidates)
+
     if len(chosen) != ARTICLES_PER_EDITION:
         logging.warning(
             "AI returned %d valid unique stories; expected %d. Using deterministic fallback.",
