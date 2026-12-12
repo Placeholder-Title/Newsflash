@@ -309,6 +309,22 @@ def parse_read_timestamp(value):
 
     return parsed.astimezone(timezone.utc)
 
+def newsflash_day(value):
+    """Return the NEWSFLASH day (06:00–05:59 IST) for a timestamp or date."""
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return (parsed.astimezone(IST) - timedelta(hours=6)).date()
+
+
+def current_newsflash_day():
+    """Current NEWSFLASH day, resetting at 06:00 IST rather than midnight."""
+    return newsflash_day(datetime.now(IST))
+
+
 def get_daily_read_counts(conn, visitor_id):
     """Count unique Read More opens per IST calendar day."""
     rows = conn.execute(
@@ -322,7 +338,7 @@ def get_daily_read_counts(conn, visitor_id):
 
     counts = {}
     for row in rows:
-        day_key = parse_read_timestamp(row["first_clicked_at"]).astimezone(IST).date().isoformat()
+        day_key = newsflash_day(parse_read_timestamp(row["first_clicked_at"])).isoformat()
         counts[day_key] = counts.get(day_key, 0) + 1
     return counts
 
@@ -642,7 +658,7 @@ def get_achievement_metrics(conn, visitor_id):
     for quiz in quiz_rows:
         score = int(quiz["score"])
         total = int(quiz["total"])
-        quiz_day = parse_read_timestamp(quiz["completed_at"]).astimezone(IST).date().isoformat()
+        quiz_day = newsflash_day(parse_read_timestamp(quiz["completed_at"])).isoformat()
         daily_quizzes[quiz_day] = daily_quizzes.get(quiz_day, 0) + 1
         quiz_category = normalise_category(quiz["ai_category"])
         if quiz_category:
@@ -851,7 +867,7 @@ def get_current_edition_goal_period(conn):
     ).fetchone()
     if edition is None:
         # Keep the goals usable before the first edition has been published.
-        today = datetime.now(IST).date().isoformat()
+        today = current_newsflash_day().isoformat()
         return {"key": f"unpublished:{today}", "created_at": None, "edition_date": today}
     return {
         "key": f"edition:{edition['id']}",
@@ -1852,7 +1868,7 @@ def send_at_risk_streak_emails():
     if not secret or not secrets.compare_digest(supplied, f"Bearer {secret}"):
         abort(404)
 
-    today = datetime.now(IST).date()
+    today = current_newsflash_day()
     today_key = today.isoformat()
     sent = 0
     skipped = 0
@@ -2484,7 +2500,7 @@ def suggest_article():
                                   "cached": True, "xp_awarded": xp_awarded}
                     else:
                         used = conn.execute(
-                            "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(created_at) = ?",
+                            "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(datetime(created_at), '-30 minutes') = ?",
                             (visitor_id, datetime.now(IST).date().isoformat()),
                         ).fetchone()[0]
                         # Three fresh AI evaluations per visitor per IST day; cached
@@ -2605,12 +2621,12 @@ def impact():
             "SELECT first_clicked_at FROM visitor_articles"
         ).fetchall()
 
-    # Group first-time visitor/article discoveries by IST calendar date.
+    # Group first-time visitor/article discoveries by NEWSFLASH day (06:00–05:59 IST).
     today = datetime.now(IST).date()
     start_day = today - timedelta(days=6)
     daily_counts = { (start_day + timedelta(days=i)).isoformat(): 0 for i in range(7) }
     for row in today_discoveries:
-        day_key = parse_read_timestamp(row["first_clicked_at"]).astimezone(IST).date().isoformat()
+        day_key = newsflash_day(parse_read_timestamp(row["first_clicked_at"])).isoformat()
         if day_key in daily_counts:
             daily_counts[day_key] += 1
 
