@@ -48,6 +48,7 @@
             <div class="suggest-result" role="status">
                 <p class="suggest-verdict">{{ result.verdict }}</p>
                 <p>{{ result.explanation }}</p>
+                {% if result.xp_awarded %}<p class="suggest-note"><strong>+{{ result.xp_awarded }} XP!</strong> Your accepted story earned you a reward.</p>{% elif result.verdict == "WORTH CONSIDERING" %}<p class="suggest-note">Accepted submissions earn 25 XP once per unique submission.</p>{% endif %}
                 {% if result.cached %}<p class="suggest-note">Saved evaluation — no additional AI request was made.</p>{% endif %}
             </div>
             {% endif %}

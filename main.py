@@ -841,9 +841,9 @@ Candidates:
     } for article_id in chosen]
 
 
-def purge_articles_older_than_two_days(conn: sqlite3.Connection, reference_date: str) -> int:
-    """Purge content from the day-before-yesterday and earlier; retain today and yesterday."""
-    cutoff = (datetime.fromisoformat(reference_date).date() - timedelta(days=2)).isoformat()
+def purge_articles_older_than_fourteen_days(conn: sqlite3.Connection, reference_date: str) -> int:
+    """Retain today's edition and the previous 14 days; purge anything older."""
+    cutoff = (datetime.fromisoformat(reference_date).date() - timedelta(days=14)).isoformat()
     conn.execute("PRAGMA foreign_keys = OFF")
     try:
         with conn:
@@ -854,17 +854,16 @@ def purge_articles_older_than_two_days(conn: sqlite3.Connection, reference_date:
                    WHERE (CASE
                        WHEN date(published_at) IS NOT NULL THEN date(published_at)
                        ELSE date(first_seen_at)
-                   END) <= ?""",
+                   END) < ?""",
                 (cutoff,),
             ).fetchall()]
-            if not old_ids:
-                return 0
-            conn.executemany("DELETE FROM article_quizzes WHERE article_id = ?", [(i,) for i in old_ids])
-            conn.executemany("DELETE FROM article_sources WHERE article_id = ?", [(i,) for i in old_ids])
-            conn.executemany("DELETE FROM edition_articles WHERE article_id = ?", [(i,) for i in old_ids])
-            conn.executemany("DELETE FROM articles WHERE id = ?", [(i,) for i in old_ids])
-            conn.execute("DELETE FROM editions WHERE edition_date <= ?", (cutoff,))
-        logging.info("Retention cleanup removed %d articles dated %s or earlier", len(old_ids), cutoff)
+            if old_ids:
+                conn.executemany("DELETE FROM article_quizzes WHERE article_id = ?", [(i,) for i in old_ids])
+                conn.executemany("DELETE FROM article_sources WHERE article_id = ?", [(i,) for i in old_ids])
+                conn.executemany("DELETE FROM edition_articles WHERE article_id = ?", [(i,) for i in old_ids])
+                conn.executemany("DELETE FROM articles WHERE id = ?", [(i,) for i in old_ids])
+            conn.execute("DELETE FROM editions WHERE edition_date < ?", (cutoff,))
+        logging.info("Retention cleanup removed %d articles older than %s", len(old_ids), cutoff)
         return len(old_ids)
     finally:
         conn.execute("PRAGMA foreign_keys = ON")
@@ -909,7 +908,7 @@ def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None =
 
     # Keep a rolling two-day article-content window. retention.py removes the
     # article FK from reader activity tables so lifetime reads/XP survive.
-    purge_articles_older_than_two_days(conn, edition_date)
+    purge_articles_older_than_fourteen_days(conn, edition_date)
 
     # Quiz creation runs in the background worker, after the edition is committed.
     # It is sequential and isolated from Gunicorn; failures remain available for

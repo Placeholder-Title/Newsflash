@@ -2207,6 +2207,73 @@ def index():
         saved_article_ids=saved_article_ids,
     )
 
+
+@app.route("/archive")
+def archive():
+    """Show the previous 14 days of published editions, newest first."""
+    cutoff = (datetime.now(IST).date() - timedelta(days=14)).isoformat()
+    archive_days = []
+    if DB_PATH.exists():
+        with get_db() as conn:
+            rows = conn.execute(
+                """SELECT e.edition_date, a.id, a.title, a.url, a.summary,
+                          a.ai_summary, a.ai_why_important, a.ai_category,
+                          a.author, a.published_at, a.first_seen_at,
+                          GROUP_CONCAT(DISTINCT s.name) AS sources
+                   FROM editions e
+                   JOIN edition_articles ea ON ea.edition_id = e.id
+                   JOIN articles a ON a.id = ea.article_id
+                   LEFT JOIN article_sources ax ON ax.article_id = a.id
+                   LEFT JOIN sources s ON s.id = ax.source_id
+                   WHERE e.edition_date >= ?
+                     AND e.edition_date < (SELECT MAX(edition_date) FROM editions)
+                   GROUP BY e.edition_date, a.id, ea.position
+                   ORDER BY e.edition_date DESC, ea.position ASC""",
+                (cutoff,),
+            ).fetchall()
+
+        by_day = {}
+        category_aliases = {
+            "nature": "Nature", "environment": "Nature", "wildlife": "Nature",
+            "science": "Science", "technology": "Technology", "tech": "Technology",
+            "world": "Foreign Affairs", "foreign affairs": "Foreign Affairs",
+            "international": "Foreign Affairs", "geopolitics": "Foreign Affairs",
+            "india": "India", "business": "Business", "economy": "Business",
+            "health": "Health", "medicine": "Health", "art": "Art & Culture",
+            "culture": "Art & Culture", "art & culture": "Art & Culture",
+            "oddities": "Oddities", "general": "General",
+        }
+        for row in rows:
+            article = dict(row)
+            article["sources"] = article["sources"] or "Unknown source"
+            article["category"] = category_aliases.get(
+                (article.get("ai_category") or "").strip().casefold(), "General"
+            )
+            value = article["published_at"] or article["first_seen_at"]
+            try:
+                dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                article["date"] = dt.strftime("%d %b %Y")
+            except (ValueError, AttributeError):
+                article["date"] = "Date unavailable"
+            by_day.setdefault(article["edition_date"], []).append(article)
+
+        for edition_date, day_articles in by_day.items():
+            day = date.fromisoformat(edition_date)
+            archive_days.append({
+                "edition_date": edition_date,
+                "label": day.strftime("%A, %d %B %Y"),
+                "articles": day_articles,
+            })
+
+    return render_template(
+        "archive.html",
+        archive_days=archive_days,
+        is_signed_in=bool(g.authenticated_user),
+    )
+
+
 # ========================================
 # READER SUGGESTIONS
 # ========================================
@@ -2359,7 +2426,17 @@ def suggest_article():
                                WHERE visitor_id = ? AND submission_hash = ?""",
                             (article_title, article_source, article_author, article_summary, visitor_id, fingerprint),
                         )
-                        result = {"verdict": cached["verdict"], "explanation": cached["explanation"], "cached": True}
+                        xp_awarded = 0
+                        if cached["verdict"] == "WORTH CONSIDERING":
+                            reward_cursor = conn.execute(
+                                """INSERT OR IGNORE INTO xp_transactions
+                                   (visitor_id, amount, reason, reference_id, created_at)
+                                   VALUES (?, 25, 'accepted_submission', ?, ?)""",
+                                (visitor_id, fingerprint, datetime.now(timezone.utc).isoformat()),
+                            )
+                            xp_awarded = 25 if reward_cursor.rowcount == 1 else 0
+                        result = {"verdict": cached["verdict"], "explanation": cached["explanation"],
+                                  "cached": True, "xp_awarded": xp_awarded}
                     else:
                         used = conn.execute(
                             "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(created_at) = ?",
@@ -2399,7 +2476,17 @@ def suggest_article():
                                         "INSERT OR IGNORE INTO reader_suggestions (visitor_id, submission_hash, article_url, verdict, explanation, created_at, article_title, article_source, article_author, article_summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                         (visitor_id, fingerprint, article_url, verdict, explanation, datetime.now(IST).isoformat(), article_title, article_source, article_author, article_summary),
                                     )
-                                result = {"verdict": verdict, "explanation": explanation, "cached": False}
+                                    xp_awarded = 0
+                                    if verdict == "WORTH CONSIDERING":
+                                        reward_cursor = conn.execute(
+                                            """INSERT OR IGNORE INTO xp_transactions
+                                               (visitor_id, amount, reason, reference_id, created_at)
+                                               VALUES (?, 25, 'accepted_submission', ?, ?)""",
+                                            (visitor_id, fingerprint, datetime.now(timezone.utc).isoformat()),
+                                        )
+                                        xp_awarded = 25 if reward_cursor.rowcount == 1 else 0
+                                result = {"verdict": verdict, "explanation": explanation,
+                                          "cached": False, "xp_awarded": xp_awarded}
                             except Exception:
                                 app.logger.exception("Reader article evaluation failed")
                                 error = "The evaluator is temporarily unavailable. Please try again later."
