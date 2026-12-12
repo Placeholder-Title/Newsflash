@@ -2957,6 +2957,46 @@ def leaderboard():
 
 
 
+@app.route("/leaderboard/all")
+def leaderboard_all():
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT v.visitor_id, u.username AS display_name,
+                   COALESCE(SUM(x.amount), 0) AS total_xp,
+                   COALESCE(vc.nameplate_id, 'classic-newsprint') AS nameplate_id,
+                   COALESCE(vc.name_color_id, 'gold') AS name_color_id,
+                   COALESCE(vc.avatar_id, 'default') AS avatar_id,
+                   COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
+            FROM users u
+            JOIN visitors v ON v.visitor_id = u.primary_visitor_id
+            LEFT JOIN xp_transactions x ON x.visitor_id = v.visitor_id
+            LEFT JOIN visitor_cosmetics vc ON vc.visitor_id = v.visitor_id
+            WHERE u.email_verified_at IS NOT NULL
+            GROUP BY v.visitor_id, u.username, vc.nameplate_id,
+                     vc.name_color_id, vc.avatar_id, vc.profile_icon_id
+            ORDER BY total_xp DESC, u.username COLLATE NOCASE ASC
+            """
+        ).fetchall()
+
+    standings = []
+    previous_xp = None
+    rank = 0
+    for index, row in enumerate(rows, start=1):
+        if row["total_xp"] != previous_xp:
+            rank = index
+            previous_xp = row["total_xp"]
+        reader = dict(row)
+        reader["rank"] = rank
+        reader["cosmetics"] = cosmetic_display_from_ids(reader)
+        reader.update(get_level_info(reader["total_xp"]))
+        reader["is_current"] = reader["visitor_id"] == g.visitor_id
+        reader["is_admin"] = (reader["display_name"] or "").casefold() == "shloke"
+        standings.append(reader)
+
+    return render_template("leaderboard_all.html", standings=standings)
+
+
 # ========================================
 # ARTICLE QUIZZES
 # ========================================
