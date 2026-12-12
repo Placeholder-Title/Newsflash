@@ -483,7 +483,7 @@ def record_scoring_usage(conn: sqlite3.Connection, day: str, usage, ri: int = 0,
             (it,ot,cached,ri,ro,iso_utc(),day))
 
 
-def screen_unscored_articles(conn: sqlite3.Connection, force: bool = False) -> int:
+def screen_unscored_articles(conn: sqlite3.Connection, force: bool = False, limit: int = MAX_SCREENING_PER_CYCLE) -> int:
     day=datetime.now(TIMEZONE).date().isoformat()
     if edition_exists(conn,day) and not force: return 0
     rows=conn.execute("""SELECT a.id,a.title,a.summary,a.published_at,
@@ -493,7 +493,7 @@ def screen_unscored_articles(conn: sqlite3.Connection, force: bool = False) -> i
         WHERE a.ai_screened_at IS NULL AND a.first_seen_at>=?
         AND (a.ai_screen_retry_after IS NULL OR a.ai_screen_retry_after<=?)
         GROUP BY a.id ORDER BY a.first_seen_at DESC LIMIT ?""",
-        (iso_utc(now_utc()-timedelta(hours=36)),iso_utc(),MAX_SCREENING_PER_CYCLE)).fetchall()
+        (iso_utc(now_utc()-timedelta(hours=36)),iso_utc(),max(0,limit))).fetchall()
     if not rows: return 0
     client=get_openai_client(); count=0
     for pos in range(0,len(rows),SCREENING_BATCH_SIZE):
@@ -534,10 +534,10 @@ Stories: {json.dumps(payload,ensure_ascii=False)}"""
 
 
 def score_unscored_articles(conn: sqlite3.Connection, limit: int = MAX_SCORING_PER_CYCLE,
-                            force: bool = False) -> int:
+                            force: bool = False, screen_limit: int = MAX_SCREENING_PER_CYCLE) -> int:
     day=datetime.now(TIMEZONE).date().isoformat()
     if edition_exists(conn,day) and not force: return 0
-    screened=screen_unscored_articles(conn,force=force)
+    screened=screen_unscored_articles(conn,force=force,limit=screen_limit)
     logging.info("Broad screening added %d articles",screened)
     rows=conn.execute("""SELECT a.id,a.title,a.summary,a.published_at,a.ai_screen_score,
         GROUP_CONCAT(DISTINCT s.name) AS source_names,GROUP_CONCAT(DISTINCT s.category) AS source_categories
@@ -887,7 +887,7 @@ def top_up_daily_edition(conn: sqlite3.Connection, edition_date: str) -> int:
 
     # RSS ingestion happens before this function. Score the backlog even though
     # today's edition already exists, then select only stories not used recently.
-    score_unscored_articles(conn, force=True)
+    score_unscored_articles(conn, limit=30, force=True, screen_limit=30)
     candidates = get_candidates(conn, edition_date)
     if len(candidates) < missing:
         logging.warning(
