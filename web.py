@@ -427,15 +427,20 @@ def _max_consecutive_days(day_keys):
 
 def get_achievement_metrics(conn, visitor_id):
     """Aggregate lifetime reading, source, category and quiz activity."""
+    # Reader activity is permanent; article content is intentionally retained
+    # for only 14 days. Count lifetime reads independently of the content join.
+    articles = conn.execute(
+        "SELECT COUNT(*) FROM visitor_articles WHERE visitor_id = ?",
+        (visitor_id,),
+    ).fetchone()[0]
     article_rows = conn.execute(
         """SELECT va.article_id, va.first_clicked_at, a.ai_category, a.published_at
            FROM visitor_articles va
-           JOIN articles a ON a.id = va.article_id
+           LEFT JOIN articles a ON a.id = va.article_id
            WHERE va.visitor_id = ?
            ORDER BY va.first_clicked_at, va.article_id""",
         (visitor_id,),
     ).fetchall()
-    articles = len(article_rows)
 
     def normalise_category(value):
         if not value:
@@ -2072,6 +2077,46 @@ def get_articles():
 
         if edition is None:
             return [], total, None
+
+        # Repair a short edition during page retrieval as well as in the worker,
+        # so readers do not remain stuck with fewer than 25 stories between cycles.
+        current_count = conn.execute(
+            "SELECT COUNT(*) FROM edition_articles WHERE edition_id = ?",
+            (edition["id"],),
+        ).fetchone()[0]
+        missing = max(0, 25 - current_count)
+        if missing:
+            cutoff = (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat()
+            candidates = conn.execute(
+                """SELECT a.id, COALESCE(a.ai_score, a.ai_screen_score, 5.0) AS score,
+                          COALESCE(a.ai_reason, 'Selected for relevance and recency.') AS reason
+                   FROM articles a
+                   WHERE a.first_seen_at >= ?
+                     AND NOT EXISTS (
+                         SELECT 1 FROM edition_articles old_ea
+                         JOIN editions old_e ON old_e.id = old_ea.edition_id
+                         WHERE old_ea.article_id = a.id
+                           AND old_e.edition_date >= date(?, '-7 days')
+                     )
+                   ORDER BY (a.ai_scored_at IS NOT NULL) DESC,
+                            COALESCE(a.ai_score, a.ai_screen_score, 5.0) DESC,
+                            a.first_seen_at DESC
+                   LIMIT ?""",
+                (cutoff, edition["edition_date"], missing),
+            ).fetchall()
+            next_position = conn.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM edition_articles WHERE edition_id = ?",
+                (edition["id"],),
+            ).fetchone()[0]
+            with conn:
+                for offset, candidate in enumerate(candidates):
+                    conn.execute(
+                        """INSERT OR IGNORE INTO edition_articles
+                           (edition_id, article_id, position, score, reason)
+                           VALUES (?, ?, ?, ?, ?)""",
+                        (edition["id"], candidate["id"], next_position + offset,
+                         candidate["score"], candidate["reason"]),
+                    )
 
         rows = conn.execute("""
             SELECT
