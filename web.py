@@ -2226,10 +2226,10 @@ def archive():
                    LEFT JOIN article_sources ax ON ax.article_id = a.id
                    LEFT JOIN sources s ON s.id = ax.source_id
                    WHERE e.edition_date >= ?
-                     AND e.edition_date < (SELECT MAX(edition_date) FROM editions)
+                     AND e.edition_date < ?
                    GROUP BY e.edition_date, a.id, ea.position
                    ORDER BY e.edition_date DESC, ea.position ASC""",
-                (cutoff,),
+                (cutoff, datetime.now(IST).date().isoformat()),
             ).fetchall()
 
         by_day = {}
