@@ -1948,9 +1948,9 @@ def send_test_streak_email():
         with get_db() as conn:
             day_counts = get_daily_read_counts(conn, user["primary_visitor_id"])
         current_streak = calculate_reading_streaks(
-            day_counts, datetime.now(IST).date()
+            day_counts, current_newsflash_day()
         )["current_streak"]
-        articles_read_today = day_counts.get(datetime.now(IST).date().isoformat(), 0)
+        articles_read_today = day_counts.get(current_newsflash_day().isoformat(), 0)
         config, html = build_streak_email(
             email_type,
             user["username"],
@@ -2272,7 +2272,7 @@ def index():
 @app.route("/archive")
 def archive():
     """Show the previous 14 days of published editions, newest first."""
-    cutoff = (datetime.now(IST).date() - timedelta(days=14)).isoformat()
+    cutoff = (current_newsflash_day() - timedelta(days=14)).isoformat()
     archive_days = []
     if DB_PATH.exists():
         with get_db() as conn:
@@ -2290,7 +2290,7 @@ def archive():
                      AND e.edition_date < ?
                    GROUP BY e.edition_date, a.id, ea.position
                    ORDER BY e.edition_date DESC, ea.position ASC""",
-                (cutoff, datetime.now(IST).date().isoformat()),
+                (cutoff, current_newsflash_day().isoformat()),
             ).fetchall()
 
         by_day = {}
@@ -2501,7 +2501,7 @@ def suggest_article():
                     else:
                         used = conn.execute(
                             "SELECT COUNT(*) FROM reader_suggestions WHERE visitor_id = ? AND date(datetime(created_at), '-30 minutes') = ?",
-                            (visitor_id, datetime.now(IST).date().isoformat()),
+                            (visitor_id, current_newsflash_day().isoformat()),
                         ).fetchone()[0]
                         # Three fresh AI evaluations per visitor per IST day; cached
                         # repeats are free and do not consume the quota.
@@ -2622,7 +2622,7 @@ def impact():
         ).fetchall()
 
     # Group first-time visitor/article discoveries by NEWSFLASH day (06:00–05:59 IST).
-    today = datetime.now(IST).date()
+    today = current_newsflash_day()
     start_day = today - timedelta(days=6)
     daily_counts = { (start_day + timedelta(days=i)).isoformat(): 0 for i in range(7) }
     for row in today_discoveries:
@@ -3305,7 +3305,7 @@ def outbound(article_id):
                     xp_amount_awarded += bonus
 
                 # Send the "one away" nudge immediately on the second unique story.
-                today_ist = datetime.now(IST).date()
+                today_ist = current_newsflash_day()
                 today_key = today_ist.isoformat()
                 day_counts = get_daily_read_counts(conn, visitor_id)
                 today_count = day_counts.get(today_key, 0)
