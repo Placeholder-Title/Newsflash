@@ -631,15 +631,15 @@ def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.
     """, (cutoff, edition_date, SELECTION_POOL_SIZE)).fetchall()
 
 
-def fallback_choose_edition_articles(candidates: list[sqlite3.Row]) -> list[dict]:
+def fallback_choose_edition_articles(candidates: list[sqlite3.Row], target_count: int = ARTICLES_PER_EDITION) -> list[dict]:
     """Build a safe 25-story edition without relying on a live AI response.
 
     Prefer high-scoring, recently evaluated stories while rewarding category and
     publisher diversity. A light headline-overlap check avoids obvious duplicates.
     """
-    if len(candidates) < ARTICLES_PER_EDITION:
+    if len(candidates) < target_count:
         raise RuntimeError(
-            f"Only {len(candidates)} eligible stories available; need {ARTICLES_PER_EDITION}."
+            f"Only {len(candidates)} eligible stories available; need {target_count}."
         )
 
     def words(value: str) -> set[str]:
@@ -654,7 +654,7 @@ def fallback_choose_edition_articles(candidates: list[sqlite3.Row]) -> list[dict
     source_counts: dict[str, int] = {}
     chosen_titles: list[set[str]] = []
 
-    while remaining and len(chosen) < ARTICLES_PER_EDITION:
+    while remaining and len(chosen) < target_count:
         best = None
         best_value = float("-inf")
         for row in remaining:
@@ -690,7 +690,7 @@ def fallback_choose_edition_articles(candidates: list[sqlite3.Row]) -> list[dict
         chosen_titles.append(title_words)
         remaining = [item for item in remaining if item["id"] != row["id"]]
 
-    if len(chosen) != ARTICLES_PER_EDITION:
+    if len(chosen) != target_count:
         used = {item["id"] for item in chosen}
         for row in candidates:
             if row["id"] in used:
@@ -701,11 +701,11 @@ def fallback_choose_edition_articles(candidates: list[sqlite3.Row]) -> list[dict
                 "reason": row["ai_reason"] or "Selected for relevance and recency.",
             })
             used.add(row["id"])
-            if len(chosen) == ARTICLES_PER_EDITION:
+            if len(chosen) == target_count:
                 break
 
-    if len(chosen) != ARTICLES_PER_EDITION:
-        raise RuntimeError(f"Fallback could select only {len(chosen)} of {ARTICLES_PER_EDITION} stories.")
+    if len(chosen) != target_count:
+        raise RuntimeError(f"Fallback could select only {len(chosen)} of {target_count} stories.")
     logging.warning("Published edition using deterministic editorial fallback.")
     return chosen
 
@@ -869,6 +869,56 @@ def purge_articles_older_than_fourteen_days(conn: sqlite3.Connection, reference_
         conn.execute("PRAGMA foreign_keys = ON")
 
 
+
+def top_up_daily_edition(conn: sqlite3.Connection, edition_date: str) -> int:
+    """Fill a published edition back to exactly 25 stories from fresh RSS candidates."""
+    edition = conn.execute(
+        "SELECT id FROM editions WHERE edition_date = ?", (edition_date,)
+    ).fetchone()
+    if not edition:
+        return 0
+    edition_id = edition["id"]
+    current = conn.execute(
+        "SELECT COUNT(*) FROM edition_articles WHERE edition_id = ?", (edition_id,)
+    ).fetchone()[0]
+    missing = ARTICLES_PER_EDITION - current
+    if missing <= 0:
+        return 0
+
+    # RSS ingestion happens before this function. Score the backlog even though
+    # today's edition already exists, then select only stories not used recently.
+    score_unscored_articles(conn, force=True)
+    candidates = get_candidates(conn, edition_date)
+    if len(candidates) < missing:
+        logging.warning(
+            "Edition %s is short by %d stories; only %d fresh candidates are available.",
+            edition_date, missing, len(candidates),
+        )
+        return 0
+
+    additions = fallback_choose_edition_articles(candidates, target_count=missing)
+    next_position = conn.execute(
+        "SELECT COALESCE(MAX(position), 0) + 1 FROM edition_articles WHERE edition_id = ?",
+        (edition_id,),
+    ).fetchone()[0]
+    with conn:
+        for offset, item in enumerate(additions):
+            conn.execute(
+                """INSERT OR IGNORE INTO edition_articles
+                   (edition_id, article_id, position, score, reason)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (edition_id, item["id"], next_position + offset, item["score"], item["reason"]),
+            )
+    final_count = conn.execute(
+        "SELECT COUNT(*) FROM edition_articles WHERE edition_id = ?", (edition_id,)
+    ).fetchone()[0]
+    logging.info(
+        "Topped up NEWSFLASH edition %s: added %d stories; now %d/%d.",
+        edition_date, final_count - current, final_count, ARTICLES_PER_EDITION,
+    )
+    return final_count - current
+
+
 def publish_daily_edition(conn: sqlite3.Connection, now_local: datetime | None = None, replace_existing: bool = False) -> bool:
     now_local = now_local or datetime.now(TIMEZONE)
     edition_date = now_local.date().isoformat()
@@ -956,10 +1006,11 @@ def run_cycle(conn: sqlite3.Connection) -> None:
 
     edition_date = datetime.now(TIMEZONE).date().isoformat()
     if edition_exists(conn, edition_date):
-        logging.info(
-            "Today's edition (%s) is complete; RSS saved, AI processing skipped.",
-            edition_date,
-        )
+        added = top_up_daily_edition(conn, edition_date)
+        if added:
+            logging.info("Today's edition repaired with %d additional stories.", added)
+        else:
+            logging.info("Today's edition already has 25 stories or is waiting for more fresh candidates.")
         return
 
     scored = score_unscored_articles(conn)
