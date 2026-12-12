@@ -45,7 +45,8 @@ EDITION_RETRY_SECONDS = 900
 # selection can still run. The publisher may use this reserve in addition to the
 # normal daily scoring budget.
 EDITION_INPUT_RESERVE = 50_000
-EDITION_OUTPUT_RESERVE = 10_000
+# Protect enough output for the final editorial decision, including reasoning tokens.
+EDITION_OUTPUT_RESERVE = 12_000
 
 ARTICLE_SCORE_SCHEMA = {
     "type": "object",
@@ -599,16 +600,16 @@ Articles: {json.dumps(payload,ensure_ascii=False)}"""
 def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.Row]:
     cutoff = iso_utc(now_utc() - timedelta(hours=36))
     return conn.execute("""
-        SELECT a.id, a.title, a.summary, a.url, a.ai_score,
+        SELECT a.id, a.title, a.summary, a.url,
+               COALESCE(a.ai_score, a.ai_screen_score, 5.0) AS ai_score,
                a.ai_interest, a.ai_novelty, a.ai_significance,
-               a.ai_category, a.ai_reason,
-               GROUP_CONCAT(DISTINCT s.name) AS source_names
+               a.ai_category, a.ai_reason, a.ai_scored_at, a.ai_screen_score,
+               GROUP_CONCAT(DISTINCT s.name) AS source_names,
+               GROUP_CONCAT(DISTINCT s.category) AS source_categories
         FROM articles a
         LEFT JOIN article_sources x ON x.article_id = a.id
         LEFT JOIN sources s ON s.id = x.source_id
-        WHERE a.ai_scored_at IS NOT NULL
-          AND a.ai_score IS NOT NULL
-          AND a.first_seen_at >= ?
+        WHERE a.first_seen_at >= ?
           AND NOT EXISTS (
               SELECT 1
               FROM edition_articles ea
@@ -617,9 +618,90 @@ def get_candidates(conn: sqlite3.Connection, edition_date: str) -> list[sqlite3.
                 AND e.edition_date >= date(?, '-7 days')
           )
         GROUP BY a.id
-        ORDER BY a.ai_score DESC, a.first_seen_at DESC
+        ORDER BY (a.ai_scored_at IS NOT NULL) DESC,
+                 COALESCE(a.ai_score, a.ai_screen_score, 5.0) DESC,
+                 a.first_seen_at DESC
         LIMIT ?
     """, (cutoff, edition_date, SELECTION_POOL_SIZE)).fetchall()
+
+
+def fallback_choose_edition_articles(candidates: list[sqlite3.Row]) -> list[dict]:
+    """Build a safe 25-story edition without relying on a live AI response.
+
+    Prefer high-scoring, recently evaluated stories while rewarding category and
+    publisher diversity. A light headline-overlap check avoids obvious duplicates.
+    """
+    if len(candidates) < ARTICLES_PER_EDITION:
+        raise RuntimeError(
+            f"Only {len(candidates)} eligible stories available; need {ARTICLES_PER_EDITION}."
+        )
+
+    def words(value: str) -> set[str]:
+        return {
+            token for token in re.findall(r"[a-z0-9]{3,}", (value or "").lower())
+            if token not in {"with", "from", "that", "this", "after", "over", "into", "about"}
+        }
+
+    remaining = list(candidates)
+    chosen: list[dict] = []
+    category_counts: dict[str, int] = {}
+    source_counts: dict[str, int] = {}
+    chosen_titles: list[set[str]] = []
+
+    while remaining and len(chosen) < ARTICLES_PER_EDITION:
+        best = None
+        best_value = float("-inf")
+        for row in remaining:
+            category = (row["ai_category"] or row["source_categories"] or "General").split(",")[0].strip()
+            category_key = category.casefold() or "general"
+            sources = [part.strip() for part in (row["source_names"] or "Unknown").split(",") if part.strip()]
+            primary_source = sources[0] if sources else "Unknown"
+            title_words = words(row["title"])
+            if title_words and any(
+                len(title_words & old) / max(1, len(title_words | old)) >= 0.78
+                for old in chosen_titles
+            ):
+                continue
+
+            score = float(row["ai_score"] or row["ai_screen_score"] or 5.0)
+            value = score + max(0, 3 - category_counts.get(category_key, 0)) * 1.15
+            value -= source_counts.get(primary_source, 0) * 0.9
+            if row["ai_scored_at"]:
+                value += 0.35
+            if value > best_value:
+                best, best_value = (row, category_key, primary_source, title_words), value
+
+        if best is None:
+            break
+        row, category_key, primary_source, title_words = best
+        chosen.append({
+            "id": row["id"],
+            "score": float(row["ai_score"] or row["ai_screen_score"] or 5.0),
+            "reason": row["ai_reason"] or "Selected for relevance, recency and edition balance.",
+        })
+        category_counts[category_key] = category_counts.get(category_key, 0) + 1
+        source_counts[primary_source] = source_counts.get(primary_source, 0) + 1
+        chosen_titles.append(title_words)
+        remaining = [item for item in remaining if item["id"] != row["id"]]
+
+    if len(chosen) != ARTICLES_PER_EDITION:
+        used = {item["id"] for item in chosen}
+        for row in candidates:
+            if row["id"] in used:
+                continue
+            chosen.append({
+                "id": row["id"],
+                "score": float(row["ai_score"] or row["ai_screen_score"] or 5.0),
+                "reason": row["ai_reason"] or "Selected for relevance and recency.",
+            })
+            used.add(row["id"])
+            if len(chosen) == ARTICLES_PER_EDITION:
+                break
+
+    if len(chosen) != ARTICLES_PER_EDITION:
+        raise RuntimeError(f"Fallback could select only {len(chosen)} of {ARTICLES_PER_EDITION} stories.")
+    logging.warning("Published edition using deterministic editorial fallback.")
+    return chosen
 
 
 def choose_edition_articles(conn: sqlite3.Connection, edition_date: str) -> list[dict]:
@@ -643,14 +725,14 @@ def choose_edition_articles(conn: sqlite3.Connection, edition_date: str) -> list
             f"Only {len(candidates)} scored candidates available; need {ARTICLES_PER_EDITION}."
         )
 
-    client = get_openai_client()
     payload = [{
         "id": row["id"],
         "title": row["title"],
         "summary": (row["summary"] or "")[:900],
         "sources": row["source_names"] or "Unknown",
-        "category": row["ai_category"] or "general",
+        "category": row["ai_category"] or row["source_categories"] or "general",
         "score": row["ai_score"],
+        "editorial_evaluation": "AI scored" if row["ai_scored_at"] else "RSS candidate; not yet deeply scored",
         "reason": row["ai_reason"] or "",
     } for row in candidates]
 
@@ -687,27 +769,31 @@ Candidates:
 """
     day = edition_date
     reserve_input = max(1800, (len(prompt) + 2) // 3)
-    reserve_output = 1200
+    reserve_output = 6_000
     if not reserve_token_budget(conn, day, reserve_input, reserve_output, for_edition=True):
         usage = daily_scoring_usage(conn, day)
-        raise RuntimeError(
-            "Edition selection reserve unavailable: "
-            f"input used/reserved={usage['input_tokens'] + usage['reserved_input_tokens']}, "
-            f"output used/reserved={usage['output_tokens'] + usage['reserved_output_tokens']}."
+        logging.warning(
+            "AI edition-selection reserve unavailable (input=%d, output=%d); using fallback.",
+            usage["input_tokens"] + usage["reserved_input_tokens"],
+            usage["output_tokens"] + usage["reserved_output_tokens"],
         )
+        return fallback_choose_edition_articles(candidates)
+
     try:
+        client = get_openai_client()
         result = call_json(
             client, prompt,
             schema=EDITION_SCHEMA,
             schema_name="newsflash_daily_edition",
-            max_output_tokens=1200,
+            max_output_tokens=6_000,
             usage_callback=lambda usage: record_scoring_usage(
                 conn, day, usage, reserve_input, reserve_output
             ),
         )
     except Exception:
         release_token_reservation(conn, day, reserve_input, reserve_output)
-        raise
+        logging.exception("AI edition selection failed; using deterministic fallback.")
+        return fallback_choose_edition_articles(candidates)
     ids = result.get("article_ids", [])
     valid_ids = {row["id"] for row in candidates}
     chosen = []
@@ -719,10 +805,11 @@ Candidates:
         if article_id in valid_ids and article_id not in chosen:
             chosen.append(article_id)
     if len(chosen) != ARTICLES_PER_EDITION:
-        raise RuntimeError(
-            f"AI returned {len(chosen)} valid unique articles; expected {ARTICLES_PER_EDITION}. "
-            "No edition was published."
+        logging.warning(
+            "AI returned %d valid unique stories; expected %d. Using deterministic fallback.",
+            len(chosen), ARTICLES_PER_EDITION,
         )
+        return fallback_choose_edition_articles(candidates)
 
     by_id = {row["id"]: row for row in candidates}
     return [{
