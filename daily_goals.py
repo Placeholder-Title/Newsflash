@@ -36,7 +36,7 @@ def parse_utc_timestamp(value):
 
 
 def ist_day(value):
-    return parse_utc_timestamp(value).astimezone(IST).date()
+    return (parse_utc_timestamp(value).astimezone(IST) - timedelta(hours=6)).date()
 
 
 def get_daily_article_counts(conn, visitor_id):
@@ -103,7 +103,7 @@ def award_daily_goal_rewards(conn, visitor_id, clicked_at):
         WHERE visitor_id = ?
           AND date(
               datetime(first_clicked_at),
-              '+5 hours', '+30 minutes'
+              '-30 minutes'
           ) = ?
     """, (visitor_id, day)).fetchone()[0]
 
@@ -171,7 +171,7 @@ def calculate_streaks(day_counts, today):
 def build_daily_payload(conn, visitor_id, requested_month=None):
     """Build today's goal state, streaks, and a month of calendar data."""
     now = datetime.now(IST)
-    today = now.date()
+    today = (now - timedelta(hours=6)).date()
 
     if requested_month:
         try:
