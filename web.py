@@ -1656,19 +1656,14 @@ ON xp_transactions(visitor_id);
         )
         ensure_article_retention_schema(conn)
 
-        # One-time launch boost: existing accounts below 500 XP receive
-        # an additional 500 XP. The migration marker prevents repeat awards.
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS app_migrations (
-                migration_key TEXT PRIMARY KEY,
-                applied_at TEXT NOT NULL
-            )
-        """)
+        # One-time launch boost: accounts below 500 XP receive an extra 500.
+        # Use the existing app_migrations(name, applied_at) schema.
         bonus_migration = conn.execute(
-            "INSERT OR IGNORE INTO app_migrations (migration_key, applied_at) VALUES (?, ?)",
+            "INSERT OR IGNORE INTO app_migrations (name, applied_at) VALUES (?, ?)",
             ("launch_bonus_500_v1", datetime.now(timezone.utc).isoformat()),
         )
         if bonus_migration.rowcount == 1:
+            bonus_time = datetime.now(timezone.utc).isoformat()
             conn.execute("""
                 INSERT OR IGNORE INTO xp_transactions
                     (visitor_id, amount, reason, reference_id, created_at)
@@ -1677,7 +1672,7 @@ ON xp_transactions(visitor_id);
                 LEFT JOIN xp_transactions x ON x.visitor_id = u.primary_visitor_id
                 GROUP BY u.id, u.primary_visitor_id
                 HAVING COALESCE(SUM(x.amount), 0) < 500
-            """, (datetime.now(timezone.utc).isoformat(),))
+            """, (bonus_time,))
 
 # Ensure tracking tables exist when Gunicorn starts the app.
 initialise_tracking_database()
