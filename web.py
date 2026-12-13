@@ -2980,17 +2980,17 @@ def leaderboard_all():
     with get_db() as conn:
         rows = conn.execute(
             """
-            SELECT v.visitor_id, u.username AS display_name,
+            SELECT u.primary_visitor_id AS visitor_id,
+                   u.username AS display_name,
                    COALESCE(SUM(x.amount), 0) AS total_xp,
                    COALESCE(vc.nameplate_id, 'classic-newsprint') AS nameplate_id,
                    COALESCE(vc.name_color_id, 'gold') AS name_color_id,
                    COALESCE(vc.avatar_id, 'default') AS avatar_id,
                    COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM users u
-            JOIN visitors v ON v.visitor_id = u.primary_visitor_id
-            LEFT JOIN xp_transactions x ON x.visitor_id = v.visitor_id
-            LEFT JOIN visitor_cosmetics vc ON vc.visitor_id = v.visitor_id
-            GROUP BY v.visitor_id, u.username, vc.nameplate_id,
+            LEFT JOIN xp_transactions x ON x.visitor_id = u.primary_visitor_id
+            LEFT JOIN visitor_cosmetics vc ON vc.visitor_id = u.primary_visitor_id
+            GROUP BY u.id, u.primary_visitor_id, u.username, vc.nameplate_id,
                      vc.name_color_id, vc.avatar_id, vc.profile_icon_id
             ORDER BY total_xp DESC, u.username COLLATE NOCASE ASC
             """
