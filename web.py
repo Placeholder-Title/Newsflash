@@ -2615,7 +2615,7 @@ def impact():
         total_discoveries = conn.execute(
             "SELECT COUNT(*) FROM visitor_articles"
         ).fetchone()[0]
-        registered_visitors = conn.execute("SELECT COUNT(*) FROM users WHERE email_verified_at IS NOT NULL").fetchone()[0]
+        registered_visitors = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         anonymous_visitors = conn.execute("SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits WHERE is_registered = 0").fetchone()[0]
         today_discoveries = conn.execute(
             "SELECT first_clicked_at FROM visitor_articles"
@@ -2886,7 +2886,7 @@ def leaderboard():
                 COALESCE(vc.avatar_id, 'default') AS avatar_id,
                 COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM visitors v
-            JOIN users u ON u.primary_visitor_id = v.visitor_id AND u.email_verified_at IS NOT NULL
+            JOIN users u ON u.primary_visitor_id = v.visitor_id
             JOIN xp_transactions x ON x.visitor_id = v.visitor_id
             LEFT JOIN visitor_cosmetics vc
                 ON vc.visitor_id = v.visitor_id
@@ -2909,7 +2909,7 @@ def leaderboard():
                 COALESCE(vc.avatar_id, 'default') AS avatar_id,
                 COALESCE(vc.profile_icon_id, 'none') AS profile_icon_id
             FROM visitors v
-            LEFT JOIN users u ON u.primary_visitor_id = v.visitor_id AND u.email_verified_at IS NOT NULL
+            LEFT JOIN users u ON u.primary_visitor_id = v.visitor_id
             LEFT JOIN xp_transactions x ON x.visitor_id = v.visitor_id
             LEFT JOIN visitor_cosmetics vc
                 ON vc.visitor_id = v.visitor_id
@@ -2926,10 +2926,12 @@ def leaderboard():
                 """
                 SELECT COUNT(*) + 1
                 FROM (
-                    SELECT visitor_id, SUM(amount) AS total_xp
-                    FROM xp_transactions
-                    GROUP BY visitor_id
-                    HAVING SUM(amount) > ?
+                    SELECT v.visitor_id, SUM(x.amount) AS total_xp
+                    FROM visitors v
+                    JOIN users u ON u.primary_visitor_id = v.visitor_id
+                    JOIN xp_transactions x ON x.visitor_id = v.visitor_id
+                    GROUP BY v.visitor_id
+                    HAVING SUM(x.amount) > ?
                 )
                 """,
                 (current_xp,),
@@ -2988,7 +2990,6 @@ def leaderboard_all():
             JOIN visitors v ON v.visitor_id = u.primary_visitor_id
             LEFT JOIN xp_transactions x ON x.visitor_id = v.visitor_id
             LEFT JOIN visitor_cosmetics vc ON vc.visitor_id = v.visitor_id
-            WHERE u.email_verified_at IS NOT NULL
             GROUP BY v.visitor_id, u.username, vc.nameplate_id,
                      vc.name_color_id, vc.avatar_id, vc.profile_icon_id
             ORDER BY total_xp DESC, u.username COLLATE NOCASE ASC
