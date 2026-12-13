@@ -68,17 +68,17 @@
 
     <section class="impact-stat-grid" aria-label="NEWSFLASH statistics">
         <article class="impact-stat impact-stat-visitors">
-            <span class="impact-stat-number">{{ "{:,.0f}".format(registered_visitors) }}</span>
-            <span class="impact-stat-label">REGISTERED USERS</span>
-            <span class="impact-stat-note">Unique signed-in accounts that have visited NEWSFLASH</span>
+            <span class="impact-stat-number">{{ "{:,.0f}".format(total_visitors) }}</span>
+            <span class="impact-stat-label">TOTAL VISITORS</span>
+            <span class="impact-stat-note">Unique visitor IDs recorded across NEWSFLASH</span>
         </article>
         <article class="impact-stat impact-stat-today">
-            <span class="impact-stat-number">{{ "{:,.0f}".format(anonymous_visitors) }}</span>
-            <span class="impact-stat-label">ANONYMOUS VISITORS</span>
-            <span class="impact-stat-note">This number may include bots and may therefore be inaccurate.</span>
+            <span class="impact-stat-number">{{ "{:,.0f}".format(registered_visitors) }}</span>
+            <span class="impact-stat-label">REGISTERED ACCOUNTS</span>
+            <span class="impact-stat-note">Accounts created on NEWSFLASH, whether verified or not</span>
         </article>
     </section>
-    <p class="impact-disclaimer">These figures count visits to the NEWSFLASH homepage, not individual people. Anonymous traffic may include automated bots.</p>
+    <p class="impact-disclaimer">Visitor totals count distinct browser IDs, not verified individual people. They can undercount people using multiple devices and may include automated traffic.</p>
 
     <section class="impact-activity">
         <div class="impact-section-heading">
