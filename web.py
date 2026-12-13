@@ -1656,6 +1656,29 @@ ON xp_transactions(visitor_id);
         )
         ensure_article_retention_schema(conn)
 
+        # One-time launch boost: existing accounts below 500 XP receive
+        # an additional 500 XP. The migration marker prevents repeat awards.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS app_migrations (
+                migration_key TEXT PRIMARY KEY,
+                applied_at TEXT NOT NULL
+            )
+        """)
+        bonus_migration = conn.execute(
+            "INSERT OR IGNORE INTO app_migrations (migration_key, applied_at) VALUES (?, ?)",
+            ("launch_bonus_500_v1", datetime.now(timezone.utc).isoformat()),
+        )
+        if bonus_migration.rowcount == 1:
+            conn.execute("""
+                INSERT OR IGNORE INTO xp_transactions
+                    (visitor_id, amount, reason, reference_id, created_at)
+                SELECT u.primary_visitor_id, 500, 'welcome_bonus', 'launch_bonus_500_v1', ?
+                FROM users u
+                LEFT JOIN xp_transactions x ON x.visitor_id = u.primary_visitor_id
+                GROUP BY u.id, u.primary_visitor_id
+                HAVING COALESCE(SUM(x.amount), 0) < 500
+            """, (datetime.now(timezone.utc).isoformat(),))
+
 # Ensure tracking tables exist when Gunicorn starts the app.
 initialise_tracking_database()
 
@@ -2615,8 +2638,13 @@ def impact():
         total_discoveries = conn.execute(
             "SELECT COUNT(*) FROM visitor_articles"
         ).fetchone()[0]
+        total_visitors = conn.execute(
+            "SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits"
+        ).fetchone()[0]
         registered_visitors = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        anonymous_visitors = conn.execute("SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits WHERE is_registered = 0").fetchone()[0]
+        anonymous_visitors = conn.execute(
+            "SELECT COUNT(DISTINCT visitor_id) FROM site_page_visits WHERE is_registered = 0"
+        ).fetchone()[0]
         today_discoveries = conn.execute(
             "SELECT first_clicked_at FROM visitor_articles"
         ).fetchall()
@@ -2643,6 +2671,7 @@ def impact():
     return render_template(
         "impact.html",
         total_discoveries=total_discoveries,
+        total_visitors=total_visitors,
         registered_visitors=registered_visitors,
         anonymous_visitors=anonymous_visitors,
         today_discoveries=daily_counts[today.isoformat()],
